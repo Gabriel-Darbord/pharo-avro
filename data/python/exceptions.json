@@ -1,0 +1,18 @@
+[
+  {
+    "numbers": [9],
+    "reason": "The specification has three fingerprints: CRC-64-AVRO, MD5 and SHA-256. The Python package also takes any other algorithm of its hashlib, such as SHA-384."
+  },
+  {
+    "numbers": [222, 350, 351, 352, 443],
+    "reason": "The schema uses the type MD5 twice. The Python package writes its definition twice in the canonical form, and that text is no valid schema. Java and this library write the name the second time."
+  },
+  {
+    "numbers": [437],
+    "reason": "The Python package keeps the type 'error' in the canonical form. An error is a record for who reads the bytes, and Java and this library write 'record'."
+  },
+  {
+    "numbers": [457, 459, 461, 463, 465, 467, 469, 471, 473, 475, 477, 479, 481, 491, 493, 495, 497, 499, 501, 503, 505, 507, 509, 511],
+    "reason": "The schema is a primitive type with attributes. The rule PRIMITIVES of the canonical form asks for its simple form, such as \"int\". The Python package writes {\"type\":\"int\"}."
+  }
+]
