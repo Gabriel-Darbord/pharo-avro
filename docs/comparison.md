@@ -54,10 +54,9 @@ known difference has a rule and a name in the script.
 `avro`:
 
 - knows no `aliases`, and no `default` of an enum, when it reads with another schema;
-- answers the bytes when a schema reads `bytes` as `string`, also when they are no text,
-  and does not read a `string` as `bytes`;
-- reads a `string` as the `string` of a union, also when `bytes` comes before it. The
-  specification asks for the first branch that fits;
+- does not read `bytes` as `string`, and does not read a `string` as `bytes`;
+- takes the `string` or the `bytes` of a union for a value of the same type, also when the
+  other one comes first. The specification asks for the first branch that fits;
 - converts no numbers in arrays and maps, and does not look into a union when it compares
   two types;
 - sometimes says that it can read every value, and then refuses one.

@@ -295,7 +295,7 @@ def check_pairs(directory):
             for package in PACKAGES:
                 writer, reader = (package(text) for text in texts)
                 kind, theirs = outcome(lambda: writer.read(bytes.fromhex(content), reader))
-                if same(kind, theirs, result, package is Avro, texts):
+                if same(kind, theirs, result, package is Avro):
                     counts[f"{package.name} and Pharo {'read the same value' if kind == 'value' else 'refuse the value'}"] += 1
                 else:
                     reasons.append(reason_of(package, kind, theirs, texts[1], can_read, result) or f"{package.name}: {kind} {theirs}")
@@ -310,10 +310,9 @@ def check_pairs(directory):
 REASONS = {
     "avro knows no aliases when it reads",
     "avro knows no default of an enum when it reads",
-    "avro reads bytes as a string without looking at them",
     "avro refuses a value although it says that it can read every value",
-    "avro reads no string as bytes",
-    "avro takes the string of a union although bytes comes first",
+    "avro reads no string as bytes, and no bytes as a string",
+    "avro takes the string or the bytes of a union although the other one comes first",
     "avro does not look into a union when it compares types",
     "avro converts no number and no string in an array or map",
     "avro does not compare the types of the items of an empty array or map",
@@ -334,33 +333,35 @@ def reason_of(package, kind, theirs, reader, can_read, result):
         return "avro knows no aliases when it reads"
     if kind == "error" and "not present in Reader's Schema" in theirs:
         return "avro knows no default of an enum when it reads"
-    if kind == "value" and "UTF-8" in str(result.get("error")):
-        return "avro reads bytes as a string without looking at them"
     if kind == "error" and can_read:
         return "avro refuses a value although it says that it can read every value"
-    if kind == "error" and 'Writer\'s Schema: "string"\nReader\'s Schema: "bytes"' in theirs:
-        return "avro reads no string as bytes"
+    if kind == "error" and re.search('Writer\'s Schema: "(string|bytes)"\nReader\'s Schema: "(string|bytes)"', theirs):
+        return "avro reads no string as bytes, and no bytes as a string"
     if kind == "error" and "Schemas do not match" in theirs and "[\n" in theirs:
         return "avro does not look into a union when it compares types"
     if kind == "error" and "Schemas do not match" in theirs and re.search('"type": "(array|map)",\n +"(items|values)": "(int|long|float|string|bytes)"', theirs):
         return "avro converts no number and no string in an array or map"
-    if kind == "value" and "value" in result and has_bytes_before_string(json.loads(reader)) and is_same(theirs, result["value"], {"int", "bytes", "string"}):
-        return "avro takes the string of a union although bytes comes first"
+    if kind == "value" and takes_other_branch(theirs, result, json.loads(reader)):
+        return "avro takes the string or the bytes of a union although the other one comes first"
     if kind == "value" and "error" in result and "[]" in json.dumps(theirs):
         return "avro does not compare the types of the items of an empty array or map"
     return None
 
 
-def same(kind, theirs, result, is_avro, texts):
-    """avro reads an int as an int when the reader has a float, and bytes as bytes when it has a string. fastavro converts both."""
+def takes_other_branch(theirs, result, reader):
+    """Whether the package kept a string or bytes, where Pharo took the first branch: that is bytes, or a string, which has to be UTF-8."""
+    bytes_first, string_first = has_union(reader, "bytes", "string"), has_union(reader, "string", "bytes")
+    if "error" in result:
+        return string_first and "UTF-8" in result["error"]
+    kept = {"int"} | ({"string"} if bytes_first else set()) | ({"bytes"} if string_first else set())
+    return is_same(theirs, result["value"], kept)
+
+
+def same(kind, theirs, result, is_avro):
+    """avro reads an int as an int when the reader has a float, and fastavro makes a float of it."""
     if kind == "error" or "error" in result:
         return kind == "error" and "error" in result
-    kept = set()
-    if is_avro:
-        kept.add("int")
-        if '"bytes"' in texts[0] and '"string"' in texts[1]:
-            kept.add("bytes")
-    return is_same(theirs, result["value"], kept)
+    return is_same(theirs, result["value"], {"int"} if is_avro else set())
 
 
 def is_same(theirs, ours, kept):
@@ -380,15 +381,15 @@ def is_same(theirs, ours, kept):
     return False
 
 
-def has_bytes_before_string(schema):
-    """Whether a union in the schema has bytes, and string after it."""
+def has_union(schema, first, second):
+    """Whether a union in the schema has the one type, and the other one after it."""
     if isinstance(schema, dict):
-        return any(map(has_bytes_before_string, schema.values()))
+        return any(has_union(each, first, second) for each in schema.values())
     if not isinstance(schema, list):
         return False
-    if "bytes" in schema and "string" in schema[schema.index("bytes"):]:
+    if first in schema and second in schema[schema.index(first) :]:
         return True
-    return any(map(has_bytes_before_string, schema))
+    return any(has_union(each, first, second) for each in schema)
 
 
 def main():

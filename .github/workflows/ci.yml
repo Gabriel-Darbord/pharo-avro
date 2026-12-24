@@ -59,6 +59,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install --require-hashes -r python/requirements.txt
+      - run: python python/test_schemas.py
       - run: python python/random_comparison.py make "$AVRO_COMPARISON" --count 20000 --seed 1
         timeout-minutes: 15
       - run: sudo apt-get update && sudo apt-get install --yes libzstd-dev

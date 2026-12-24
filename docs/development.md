@@ -35,6 +35,8 @@ that loads a project. A result in a comment such as `"=> 42"` is compared.
 | `AVRO_DAMAGED_FILES` | the number of damaged files that the tests read; run 50000 after a change of a reader |
 | `AVRO_COMPARISON` | the directory of [the comparison with Python](comparison.md); without it, this test is skipped |
 
+`python/test_schemas.py` tests the script that makes random schemas. It needs only Python.
+
 ## The test data
 
 [data/README.md](../data/README.md) says where the data comes from. To make the cases of

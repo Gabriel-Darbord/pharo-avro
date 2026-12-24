@@ -6,6 +6,7 @@ A schema is a graph of nodes here, because it is easier to change than its JSON 
 import copy
 import datetime
 import decimal
+import itertools
 import math
 import struct
 import uuid
@@ -256,7 +257,7 @@ class Maker:
         if kind == "union":
             possible = range(len(node.branches))
             if depth <= 0:
-                possible = [each for each in possible if is_flat(node.branches[each])] or possible
+                possible = [each for each in possible if is_flat(node.branches[each])] or self.shortest(node)
             index = self.random.choice(possible)
             branch = node.branches[index]
             return Branch(index, branch.branch_name, self.value(branch, depth - 1))
@@ -284,6 +285,12 @@ class Maker:
         if kind in ("float", "double"):
             return self.floating(kind)
         return None
+
+    def shortest(self, union):
+        """The branches whose values can end first, for a union that has only records and the like."""
+        found = heights(union)
+        least = min(found[id(each)] for each in union.branches if id(each) in found)
+        return [index for index, each in enumerate(union.branches) if found.get(id(each)) == least]
 
     def integer(self, bits):
         limit = 1 << (bits - 1)
@@ -422,7 +429,9 @@ class Maker:
         if choice == 0:
             return self.rename(node)
         if choice == 1:
-            node.symbols.insert(self.random.randint(0, len(node.symbols)), f"T{len(node.symbols)}")
+            place = self.random.randint(0, len(node.symbols))
+            names = (f"T{number}" for number in itertools.count(len(node.symbols)))
+            node.symbols.insert(place, next(each for each in names if each not in node.symbols))
         elif choice == 2 and len(node.symbols) > 1:
             node.symbols.remove(self.random.choice(node.symbols))
         else:
@@ -471,7 +480,7 @@ def is_valid(root):
                 return False
             if any(field.has_default() and not fits(field.default[0], field.type) for field in node.fields):
                 return False
-    return not any(node.kind == "record" and holds_itself(node, node, set()) for node in nodes)
+    return len(heights(root)) == len(nodes)
 
 
 def fits(value, node):
@@ -504,11 +513,19 @@ def fits(value, node):
     return isinstance(value, int) and not isinstance(value, bool) and (kind == "long" or -(2**31) <= value < 2**31)
 
 
-def holds_itself(node, goal, seen):
-    """Whether each value of the record needs another value of it."""
-    if node.kind == "union":
-        return all(each is goal or holds_itself(each, goal, seen) for each in node.branches)
-    if node.kind != "record" or id(node) in seen:
-        return False
-    seen.add(id(node))
-    return any(field.type is goal or holds_itself(field.type, goal, seen) for field in node.fields)
+def heights(root):
+    """How deep the smallest value of each type is, by the id of its node. A type whose values never end is missing."""
+    found, pending = {}, root.all_nodes()
+    for height in itertools.count():
+        ready = [node for node in pending if can_end(node, found)]
+        if not ready:
+            return found
+        found.update((id(node), height) for node in ready)
+        pending = [node for node in pending if id(node) not in found]
+
+
+def can_end(node, found):
+    """Whether a value can end, when those of the found types can. An array and a map can be empty."""
+    if node.kind == "record":
+        return all(id(field.type) in found for field in node.fields)
+    return node.kind != "union" or any(id(each) in found for each in node.branches)
