@@ -87,7 +87,7 @@ AvroTaggedValue class >> tagLogicalValue: aValue [
 	(aValue isKindOf: ScaledDecimal) ifTrue: [ ^ self tag: 'decimal' with: (self textOf: aValue) ].
 	(aValue isKindOf: Date) ifTrue: [ ^ self tag: 'date' with: aValue julianDayNumber - 2440588 ].
 	(aValue isKindOf: Time) ifTrue: [ ^ self tag: 'time' with: aValue asNanoSeconds // 1000 ].
-	(aValue isKindOf: DateAndTime) ifTrue: [ ^ self tag: 'timestamp' with: (aValue - DateAndTime unixEpoch) asNanoSeconds // 1000 ].
+	(aValue isKindOf: DateAndTime) ifTrue: [ ^ self tagMoment: (aValue - DateAndTime unixEpoch) asNanoSeconds ].
 	(aValue isKindOf: UUID) ifTrue: [ ^ self tag: 'uuid' with: aValue printString ].
 	(aValue isKindOf: AvroDuration) ifTrue: [
 			^ self tag: 'duration' with: {
@@ -95,6 +95,14 @@ AvroTaggedValue class >> tagLogicalValue: aValue [
 					  aValue days.
 					  aValue milliseconds } ].
 	^ self error: ('no tag for {1}' format: { aValue class name })
+]
+
+{ #category : 'private' }
+AvroTaggedValue class >> tagMoment: aNumberOfNanoseconds [
+
+	^ aNumberOfNanoseconds \\ 1000 = 0
+		  ifTrue: [ self tag: 'timestamp' with: aNumberOfNanoseconds // 1000 ]
+		  ifFalse: [ self tag: 'nanos' with: aNumberOfNanoseconds ]
 ]
 
 { #category : 'private' }
@@ -137,6 +145,8 @@ AvroTaggedValue class >> untagLogicalValue: aJsonValue of: aString [
 	aString = 'date' ifTrue: [ ^ Date julianDayNumber: aJsonValue + 2440588 offset: DateAndTime localOffset ].
 	aString = 'time' ifTrue: [ ^ Time seconds: aJsonValue // 1000000 nanoSeconds: aJsonValue \\ 1000000 * 1000 ].
 	(aString = 'timestamp' or: [ aString = 'local' ]) ifTrue: [ ^ DateAndTime unixEpoch + (Duration nanoSeconds: aJsonValue * 1000) ].
+	aString = 'nanos' ifTrue: [ ^ DateAndTime unixEpoch + (Duration nanoSeconds: aJsonValue) ].
+	aString = 'branch' ifTrue: [ ^ AvroBranch named: aJsonValue first value: (self untag: aJsonValue second) ].
 	aString = 'uuid' ifTrue: [ ^ UUID fromString: aJsonValue ].
 	aString = 'duration' ifTrue: [ ^ AvroDuration months: aJsonValue first days: aJsonValue second milliseconds: aJsonValue third ].
 	^ self error: ('no value for {1}' format: { aString })

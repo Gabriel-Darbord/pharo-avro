@@ -448,26 +448,14 @@ AvroSchema >> readPlainFrom: aDecoder [
 
 { #category : 'resolving' }
 AvroSchema >> readerOf: aSchema [
-	"Answer a schema that reads data written with the other schema, and answers values of mine. Keep it when there is more than one value to read. Signal an AvroResolutionError when none of its values can become one of mine."
+	"Answer a schema that reads data written with the other schema, and answers values of mine. Keep it when there is more than one value to read. Signal an AvroResolutionError when none of its values can become one of mine. When both schemas are equal there is nothing to compare, and each value of a union keeps its type."
 
 	| reader |
-	(self = aSchema and: [ self readsItself ]) ifTrue: [ ^ self ].
+	self = aSchema ifTrue: [ ^ self ].
 	reader := AvroResolver new resolve: aSchema for: self.
 	^ reader isReadable
 		  ifTrue: [ reader ]
 		  ifFalse: [ AvroResolutionError signalAll: reader incompatibilities at: nil ]
-]
-
-{ #category : 'resolving' }
-AvroSchema >> readsItself [
-	"Say whether each value keeps its type when it is read with me. In a union of double and int an int does not: the reader takes the first type that matches."
-
-	| resolver |
-	resolver := AvroResolver new.
-	self allSchemasDo: [ :schema |
-			(schema isUnion and: [ schema branches anySatisfy: [ :branch | (resolver branchOf: schema for: branch) ~~ branch ] ]) ifTrue: [
-				^ false ] ].
-	^ true
 ]
 
 { #category : 'resolving' }

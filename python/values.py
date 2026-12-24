@@ -12,6 +12,9 @@ A value that JSON has not is an object with one key that names its type:
     {"local": 1}                    the same for a time without a zone
     {"uuid": "..."}                 a UUID
     {"nulls": 1000}                 a list of more than 100 nulls
+    {"nanos": 1}                    nanoseconds since 1970-01-01T00:00:00Z, when they are no whole microseconds
+    {"duration": [1, 2, 3]}         months, days and milliseconds
+    {"branch": ["int", value]}      a value of a union, with the name of its branch
 """
 
 import datetime
@@ -22,6 +25,24 @@ import uuid
 EPOCH = datetime.datetime(1970, 1, 1)
 UTC_EPOCH = EPOCH.replace(tzinfo=datetime.timezone.utc)
 MICROSECOND = datetime.timedelta(microseconds=1)
+
+
+class Branch:
+    """A value of a union, with the branch that it is written as."""
+
+    def __init__(self, index, name, value):
+        self.index = index
+        self.name = name
+        self.value = value
+
+
+class Special:
+    """A value that the Python packages take in different forms, and its tagged form."""
+
+    def __init__(self, avro, fastavro, tagged):
+        self.avro = avro
+        self.fastavro = fastavro
+        self.tagged = tagged
 
 
 def tag(value):
@@ -51,6 +72,10 @@ def tag(value):
         return {"time": seconds * 1000000 + value.microsecond}
     if isinstance(value, uuid.UUID):
         return {"uuid": str(value)}
+    if isinstance(value, Branch):
+        return {"branch": [value.name, tag(value.value)]}
+    if isinstance(value, Special):
+        return value.tagged
     raise TypeError(f"no tag for {type(value)}")
 
 

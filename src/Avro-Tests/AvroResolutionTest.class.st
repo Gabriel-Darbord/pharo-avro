@@ -94,6 +94,19 @@ AvroResolutionTest >> testDefaultsAreNotShared [
 	self assert: ((decoder decode: reader) at: 'list') equals: #( 1 2 )
 ]
 
+{ #category : 'tests - errors' }
+AvroResolutionTest >> testEmptyCollectionNeedsNoValueOfItems [
+	"The types of the items match, because one of them is a union. That no value can be read matters only for an item."
+
+	#( '{"type":"array","items":{1}}' '{"type":"map","values":{1}}' ) do: [ :each |
+			| writer reader |
+			writer := AvroSchema fromString: (each copyReplaceAll: '{1}' with: '"string"').
+			reader := AvroSchema fromString: (each copyReplaceAll: '{1}' with: '["null","int"]').
+			self deny: (reader canRead: writer).
+			self assertEmpty: (reader decode: #[ 0 ] writtenWith: writer).
+			self should: [ reader decode: #[ 2 0 0 0 ] writtenWith: writer ] raise: AvroResolutionError ]
+]
+
 { #category : 'tests - types' }
 AvroResolutionTest >> testEnum [
 
@@ -229,13 +242,14 @@ AvroResolutionTest >> testRecordThatContainsItself [
 
 { #category : 'tests' }
 AvroResolutionTest >> testSameSchema [
-	"A schema that reads each value as it was written needs nothing between."
+	"With the same schema on both sides each value of a union keeps its type. When only a part of two schemas is the same, the first type that matches is taken."
 
 	| schema |
 	schema := AvroSchema fromString: (AvroRepository textAt: #( 'avro-1.12.2' 'interop.avsc' )).
 	self assert: (schema readerOf: schema) identicalTo: schema.
 	self assert: (schema canRead: schema).
-	self assert: (self read: 5 from: '["double","int"]' with: '["double","int"]') isFloat
+	self assert: (self read: 5 from: '["double","int"]' with: '["double","int"]') equals: 5.
+	self assert: (self read: 5 from: '["int","double"]' with: '["double","int"]') isFloat
 ]
 
 { #category : 'tests - types' }

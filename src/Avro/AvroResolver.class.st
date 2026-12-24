@@ -175,7 +175,7 @@ AvroResolver >> resolve: aWriterSchema forUnion: aReaderSchema [
 				  fail: aWriterSchema
 				  for: aReaderSchema
 				  kind: #unionBranch
-				  reason: ('the writer has {1}, and the union of the reader has only {2}' format: {
+				  reason: ('the writer has {1}, and no type in the union of the reader matches it: {2}' format: {
 							   aWriterSchema branchName.
 							   aReaderSchema branchNames }) ].
 	type := self resolve: aWriterSchema for: branch.
@@ -188,11 +188,13 @@ AvroResolver >> resolve: aWriterSchema forUnion: aReaderSchema [
 
 { #category : 'resolving' }
 AvroResolver >> resolveArray: aWriterSchema for: aReaderSchema [
+	"The specification compares only the types of the items here, not the fields and branches in them. When those have no value that can be read, an empty array still can be read."
 
 	| items |
 	aWriterSchema class = aReaderSchema class ifFalse: [ ^ self failType: aWriterSchema for: aReaderSchema ].
 	items := self at: '[]' resolve: aWriterSchema items for: aReaderSchema items.
-	items isReadable ifFalse: [ ^ self unreadable: aWriterSchema for: aReaderSchema because: items incompatibilities ].
+	(aReaderSchema matches: aWriterSchema) ifFalse: [
+		^ self unreadable: aWriterSchema for: aReaderSchema because: items incompatibilities ].
 	^ items == aReaderSchema items
 		  ifTrue: [ aReaderSchema ]
 		  ifFalse: [ aReaderSchema class new items: items ]
@@ -274,11 +276,13 @@ AvroResolver >> resolveFixed: aWriterSchema for: aReaderSchema [
 
 { #category : 'resolving' }
 AvroResolver >> resolveMap: aWriterSchema for: aReaderSchema [
+	"As for an array, an empty map can be read when the types of the values match."
 
 	| values |
 	aWriterSchema class = aReaderSchema class ifFalse: [ ^ self failType: aWriterSchema for: aReaderSchema ].
 	values := self at: '{}' resolve: aWriterSchema values for: aReaderSchema values.
-	values isReadable ifFalse: [ ^ self unreadable: aWriterSchema for: aReaderSchema because: values incompatibilities ].
+	(aReaderSchema matches: aWriterSchema) ifFalse: [
+		^ self unreadable: aWriterSchema for: aReaderSchema because: values incompatibilities ].
 	^ values == aReaderSchema values
 		  ifTrue: [ aReaderSchema ]
 		  ifFalse: [ aReaderSchema class new values: values ]
