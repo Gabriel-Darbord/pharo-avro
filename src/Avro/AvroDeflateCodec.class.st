@@ -22,12 +22,7 @@ AvroDeflateCodec class >> codecName [
 { #category : 'packing' }
 AvroDeflateCodec >> pack: aByteArray [
 
-	| stream |
-	stream := ZipWriteStream on: (ByteArray new: 100).
-	stream
-		nextPutAll: aByteArray;
-		close.
-	^ stream encodedStream contents
+	^ (AvroDeflateStream on: (ByteArray new: 100)) pack: aByteArray
 ]
 
 { #category : 'packing' }

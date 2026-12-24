@@ -81,6 +81,35 @@ AvroInflaterTest >> testLimit [
 ]
 
 { #category : 'tests' }
+AvroInflaterTest >> testManyKindsOfData [
+	"Few and many different bytes, short and long pieces that come again, near and far."
+
+	| random |
+	random := Random seed: 11.
+	#( 0 1 2 3 4 5 100 32767 32768 32769 70000 ) do: [ :size |
+			#( 1 2 20 256 ) do: [ :kinds |
+					| data |
+					data := ByteArray new: size streamContents: [ :out |
+							        [ out position < size ] whileTrue: [
+									        | length start |
+									        length := (random nextInteger: 400) min: size - out position.
+									        (out position > 0 and: [ random next < 0.5 ])
+										        ifTrue: [
+												        start := random nextInteger: out position.
+												        out nextPutAll: (out contents copyFrom: start to: (start + length - 1 min: out position)) ]
+										        ifFalse: [ length timesRepeat: [ out nextPut: (random nextInteger: kinds) - 1 ] ] ] ].
+					self assert: (self inflate: (self pack: data)) equals: data ] ]
+]
+
+{ #category : 'tests' }
+AvroInflaterTest >> testPackedDataIsSmaller [
+
+	| data |
+	data := AvroRepository dataAt: #( 'avro-1.12.2' 'schema-tests.txt' ).
+	self assert: (self pack: data) size * 3 < data size
+]
+
+{ #category : 'tests' }
 AvroInflaterTest >> testStoredBlock [
 
 	self assert: (self inflate: #[ 1 3 0 252 255 65 66 67 ]) equals: 'ABC' asByteArray.
