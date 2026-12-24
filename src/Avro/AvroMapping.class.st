@@ -31,6 +31,15 @@ Class {
 	#tag : 'Objects'
 }
 
+{ #category : 'private' }
+AvroMapping >> asSetter: aSelectorOrBlock [
+	"A Symbol understands value:value: only from Pharo 14 on."
+
+	^ aSelectorOrBlock isSymbol
+		  ifTrue: [ [ :object :value | object perform: aSelectorOrBlock with: value ] ]
+		  ifFalse: [ aSelectorOrBlock ]
+]
+
 { #category : 'describing' }
 AvroMapping >> at: aFieldName get: aSelectorOrBlock set: anotherSelectorOrBlock [
 	"Say how the value of a field is read from an object, and how it is written to it."
@@ -121,7 +130,8 @@ AvroMapping >> orderedGetters [
 AvroMapping >> orderedSetters [
 
 	^ orderedSetters ifNil: [
-		  orderedSetters := schema fields collect: [ :each | setters at: each name ifAbsent: [ self setterFor: each name ] ] ]
+		  orderedSetters := schema fields collect: [ :each |
+			                    self asSetter: (setters at: each name ifAbsent: [ self setterFor: each name ]) ] ]
 ]
 
 { #category : 'testing' }
