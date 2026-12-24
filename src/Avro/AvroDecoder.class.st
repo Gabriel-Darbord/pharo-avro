@@ -342,8 +342,11 @@ AvroDecoder >> readVariableLength: aDescription maximum: maximumSize [
 
 { #category : 'records' }
 AvroDecoder >> recordOf: aRecordSchema values: anArray [
+	"Answer an object of the class that is mapped to the record, or an AvroRecord."
 
-	^ AvroRecord schema: aRecordSchema values: anArray
+	^ (self mappingOf: aRecordSchema)
+		  ifNil: [ AvroRecord schema: aRecordSchema values: anArray ]
+		  ifNotNil: [ :mapping | mapping objectWith: anArray ]
 ]
 
 { #category : 'accessing' }

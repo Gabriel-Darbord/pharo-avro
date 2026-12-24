@@ -193,11 +193,25 @@ AvroSchema >> encode: aValue [
 		  contents
 ]
 
+{ #category : 'messages' }
+AvroSchema >> encodeFramed: aValue id: anInteger [
+	"Answer the value as schema registries want it in a message of Kafka: with the number that the registry gave to me."
+
+	^ self frame: (self encode: aValue) id: anInteger
+]
+
 { #category : 'JSON data' }
 AvroSchema >> encodeJson: aValue [
 	"Answer the value as JSON text."
 
 	^ AvroJsonWriter print: (self jsonFromBytes: (self encode: aValue))
+]
+
+{ #category : 'messages' }
+AvroSchema >> encodeMessage: aValue [
+	"Answer the value as a single object: with a marker and my fingerprint before it. An AvroSchemaStore reads it."
+
+	^ self messageWith: (self encode: aValue)
 ]
 
 { #category : 'canonical form' }
@@ -220,6 +234,18 @@ AvroSchema >> fingerprintBytes [
 	bytes := ByteArray new: 8.
 	bytes int64AtOffset: 0 put: self fingerprint.
 	^ bytes
+]
+
+{ #category : 'messages' }
+AvroSchema >> frame: aByteArray id: anInteger [
+	"Answer the bytes of a value of mine with the header of a schema registry."
+
+	| header |
+	(anInteger between: 0 and: 16rFFFFFFFF) ifFalse: [
+		^ AvroEncodeError signal: ('{1} is no number of a schema: it has to fit into 32 bits' format: { anInteger }) at: nil ].
+	header := ByteArray new: 5.
+	1 to: 4 do: [ :index | header at: index + 1 put: (anInteger byteAt: 5 - index) ].
+	^ header , aByteArray
 ]
 
 { #category : 'comparing' }
@@ -346,6 +372,13 @@ AvroSchema >> matchesOrIsUnion: aWriterSchema [
 AvroSchema >> md5Fingerprint [
 
 	^ MD5 hashMessage: self canonicalForm utf8Encoded
+]
+
+{ #category : 'messages' }
+AvroSchema >> messageWith: aByteArray [
+	"Answer the bytes of a value of mine with the header of a single object."
+
+	^ AvroSchemaStore marker , self fingerprintBytes , aByteArray
 ]
 
 { #category : 'reading' }

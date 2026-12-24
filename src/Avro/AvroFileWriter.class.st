@@ -132,6 +132,15 @@ AvroFileWriter >> initialize [
 	isHeaderWritten := false
 ]
 
+{ #category : 'accessing' }
+AvroFileWriter >> mapper: aMapper [
+	"Write objects of the classes that the AvroMapper has. Its schema has to be the one of the file."
+
+	(schema hasSameCanonicalFormAs: aMapper schema) ifFalse: [ ^ AvroFileError signal: 'the mapper has another schema than the file' ].
+	schema := aMapper schema.
+	encoder mapper: aMapper
+]
+
 { #category : 'private' }
 AvroFileWriter >> maximumCount [
 	"Values such as null take no byte, so the size alone would never end their block."

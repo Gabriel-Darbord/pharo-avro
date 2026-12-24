@@ -183,6 +183,14 @@ AvroFileReader >> isComplete [
 ]
 
 { #category : 'accessing' }
+AvroFileReader >> mapper: aMapper [
+	"Answer the records from now on as objects of the classes that the AvroMapper has. They are read with its schema."
+
+	self readerSchema: aMapper schema.
+	decoder mapper: aMapper
+]
+
+{ #category : 'accessing' }
 AvroFileReader >> maximumBlockSize [
 
 	^ maximumBlockSize

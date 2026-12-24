@@ -298,7 +298,7 @@ AvroBinaryTest >> testRecord [
 	self assert: (schema encode: record) equals: bytes
 ]
 
-{ #category : 'tests - complex types' }
+{ #category : 'tests' }
 AvroBinaryTest >> testRecordNeedsAllItsFields [
 
 	self
@@ -319,7 +319,7 @@ AvroBinaryTest >> testRecordNeedsAllItsFields [
 		assert: 'Ada'
 		as: self userSchema
 		failsAt: ''
-		because: '''Ada'', which is of class ByteString, is not a record: an AvroRecord or a Dictionary'
+		because: '''Ada'', which is of class ByteString, is not a record: an AvroRecord, a Dictionary, or an object whose class has a mapping'
 ]
 
 { #category : 'tests - primitive types' }

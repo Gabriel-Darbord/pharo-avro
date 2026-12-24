@@ -17,7 +17,7 @@ Class {
 		'places',
 		'depth',
 		'maximumDepth',
-		'mappings'
+		'mapper'
 	],
 	#category : 'Avro-Binary',
 	#package : 'Avro',
@@ -82,6 +82,20 @@ AvroCoder >> initialize [
 AvroCoder >> leave [
 
 	depth := depth - 1
+]
+
+{ #category : 'accessing' }
+AvroCoder >> mapper: aMapper [
+	"Work with objects of the classes that the AvroMapper has. Without one, a record is an AvroRecord."
+
+	mapper := aMapper
+]
+
+{ #category : 'mapping' }
+AvroCoder >> mappingOf: aRecordSchema [
+	"Answer the AvroMapping of the record, or nil."
+
+	^ mapper ifNotNil: [ mapper mappingOf: aRecordSchema ]
 ]
 
 { #category : 'accessing' }

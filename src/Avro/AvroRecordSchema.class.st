@@ -127,6 +127,9 @@ AvroRecordSchema >> newRecord [
 { #category : 'writing' }
 AvroRecordSchema >> plainRankOf: aValue in: anEncoder [
 
+	(anEncoder mappingOf: self) ifNotNil: [ :mapping |
+			| rank |
+			(rank := mapping rankOf: aValue) > 0 ifTrue: [ ^ rank ] ].
 	(aValue isKindOf: AvroRecord) ifTrue: [
 			aValue schema == self ifTrue: [ ^ 4 ].
 			(self hasFieldsOf: aValue keys) ifFalse: [ ^ 0 ].
@@ -218,12 +221,13 @@ AvroRecordSchema >> valuesIn: aDictionary for: anEncoder [
 AvroRecordSchema >> valuesOf: aValue for: anEncoder [
 	"Answer the values of my fields, in their order."
 
+	(anEncoder mappingOf: self) ifNotNil: [ :mapping | (mapping rankOf: aValue) > 0 ifTrue: [ ^ mapping valuesOf: aValue ] ].
 	(aValue isKindOf: AvroRecord) ifTrue: [
 			^ aValue schema == self
 				  ifTrue: [ aValue values ]
 				  ifFalse: [ self valuesIn: aValue asDictionary for: anEncoder ] ].
 	aValue isDictionary ifTrue: [ ^ self valuesIn: aValue for: anEncoder ].
-	^ anEncoder fail: aValue isNot: 'a record: an AvroRecord or a Dictionary'
+	^ anEncoder fail: aValue isNot: 'a record: an AvroRecord, a Dictionary, or an object whose class has a mapping'
 ]
 
 { #category : 'writing' }
