@@ -168,6 +168,20 @@ AvroResolutionTest >> testKeepsBranches [
 	self assert: (decoder decode: (reader readerOf: writer)) equals: (AvroBranch named: 'long' value: 5)
 ]
 
+{ #category : 'tests' }
+AvroResolutionTest >> testLargeNegativeLongAsDouble [
+	"Pharo itself rounds these two to the Float next to the nearest one."
+
+	#( -6716725894592870917 -5819316668730980868 ) do: [ :each |
+			| nearest double |
+			nearest := each negated asFloat negated.
+			double := AvroSchema fromString: '"double"'.
+			self assert: (self read: each from: '"long"' with: '"double"') equals: nearest.
+			self assert: (self read: each from: '"long"' with: '"float"') equals: nearest.
+			self assert: (double decode: (double encode: each)) equals: nearest.
+			self assert: (double decodeJson: each printString) equals: nearest ]
+]
+
 { #category : 'tests - types' }
 AvroResolutionTest >> testLargerNumbers [
 

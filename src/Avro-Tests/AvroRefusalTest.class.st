@@ -144,6 +144,36 @@ AvroRefusalTest >> testLengthOfTwoBillion [
 ]
 
 { #category : 'tests' }
+AvroRefusalTest >> testLimitCountsEachValueOnce [
+	"The block counts its records, and a record counts its fields."
+
+	#( #( '' 3 ) #( '{"name":"a","type":"null"}' 6 ) #( '{"name":"a","type":{"type":"record","name":"S","fields":[]}}'
+	      6 ) ) do: [ :each |
+			| text schema resolved |
+			text := '\{"type":"array","items":\{"type":"record","name":"{1}","fields":[{2}]\}\}'.
+			schema := AvroSchema fromString: (text format: {
+						           'R'.
+						           each first }).
+			resolved := (AvroSchema fromString: (text format: {
+						              'other.R'.
+						              each first })) readerOf: schema.
+			self deny: resolved equals: schema.
+			{
+				[ :decoder | decoder decode: schema ].
+				[ :decoder | decoder skip: schema ].
+				[ :decoder | schema readJsonFrom: decoder ].
+				[ :decoder | decoder decode: resolved ] } do: [ :read |
+					| decoder |
+					decoder := AvroDecoder on: #[ 6 0 ].
+					decoder maximumFreeValues: each last.
+					read value: decoder.
+					self assert: decoder atEnd.
+					decoder := AvroDecoder on: #[ 6 0 ].
+					decoder maximumFreeValues: each last - 1.
+					self should: [ read value: decoder ] raise: AvroDecodeError ] ]
+]
+
+{ #category : 'tests' }
 AvroRefusalTest >> testLimitOfValuesThatTakeNoByte [
 
 	| schema decoder |

@@ -46,7 +46,7 @@ AvroFloatSchema >> plainRankOf: aValue in: anEncoder [
 { #category : 'resolving' }
 AvroFloatSchema >> promote: anInteger [
 
-	^ anInteger asFloat
+	^ AvroDoubleSchema floatFrom: anInteger
 ]
 
 { #category : 'reading' }
@@ -82,7 +82,7 @@ AvroFloatSchema >> writePlain: aValue on: anEncoder [
 
 	| float |
 	aValue isNumber ifFalse: [ ^ anEncoder fail: aValue isNot: 'a number' ].
-	float := aValue asFloat.
+	float := AvroDoubleSchema floatFrom: aValue.
 	(float isInfinite and: [ aValue isFloat not ]) ifTrue: [ ^ anEncoder fail: aValue isNot: 'a number of 32 bits' ].
 	anEncoder writeFloat: float
 ]

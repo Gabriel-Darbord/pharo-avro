@@ -66,14 +66,9 @@ AvroRecordSchema >> fields: anArray [
 
 { #category : 'reading' }
 AvroRecordSchema >> freeFields [
-	"How many of my fields have no byte of their own. A record without bytes counts as one at least, because an array can claim any number of them."
+	"How many of my fields have no byte of their own. A record without bytes is itself such a value: the array or the record that has it counts it."
 
-	^ freeFields ifNil: [
-			  | size |
-			  size := self minimumSize.
-			  freeFields := fields size - size max: (size = 0
-					                 ifTrue: [ 1 ]
-					                 ifFalse: [ 0 ]) ]
+	^ freeFields ifNil: [ freeFields := fields size - self minimumSize max: 0 ]
 ]
 
 { #category : 'testing' }

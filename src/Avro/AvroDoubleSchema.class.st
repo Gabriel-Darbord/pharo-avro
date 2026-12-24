@@ -14,6 +14,15 @@ Class {
 }
 
 { #category : 'converting' }
+AvroDoubleSchema class >> floatFrom: aNumber [
+	"Answer the nearest Float. Pharo rounds some negative integers with more than 53 bits to the one next to it, and no positive one."
+
+	^ (aNumber isInteger and: [ aNumber negative ])
+		  ifTrue: [ aNumber negated asFloat negated ]
+		  ifFalse: [ aNumber asFloat ]
+]
+
+{ #category : 'converting' }
 AvroDoubleSchema class >> floatFromJson: aJsonValue [
 	"JSON has no NaN and no infinities, so strings stand for them."
 
@@ -49,7 +58,7 @@ AvroDoubleSchema >> plainRankOf: aValue in: anEncoder [
 { #category : 'resolving' }
 AvroDoubleSchema >> promote: anInteger [
 
-	^ anInteger asFloat
+	^ self class floatFrom: anInteger
 ]
 
 { #category : 'reading' }
@@ -75,7 +84,7 @@ AvroDoubleSchema >> writePlain: aValue on: anEncoder [
 
 	| float |
 	aValue isNumber ifFalse: [ ^ anEncoder fail: aValue isNot: 'a number' ].
-	float := aValue asFloat.
+	float := self class floatFrom: aValue.
 	(float isInfinite and: [ aValue isFloat not ]) ifTrue: [ ^ anEncoder fail: aValue isNot: 'a number of 64 bits' ].
 	anEncoder writeDouble: float
 ]
