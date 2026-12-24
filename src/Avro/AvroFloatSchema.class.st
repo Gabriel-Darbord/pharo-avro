@@ -1,0 +1,63 @@
+"
+My values are floating point numbers of 32 bits. Pharo has no such numbers, so I round a Float when I write it, and refuse one that is too large.
+
+```
+| schema |
+schema := AvroSchema fromString: '""float""'.
+schema decode: (schema encode: 0.1)
+```
+"
+Class {
+	#name : 'AvroFloatSchema',
+	#superclass : 'AvroPrimitiveSchema',
+	#category : 'Avro-Schemas',
+	#package : 'Avro',
+	#tag : 'Schemas'
+}
+
+{ #category : 'accessing' }
+AvroFloatSchema class >> typeName [
+	^ 'float'
+]
+
+{ #category : 'reading' }
+AvroFloatSchema >> minimumSize [
+
+	^ 4
+]
+
+{ #category : 'writing' }
+AvroFloatSchema >> plainRankOf: aValue in: anEncoder [
+
+	^ aValue isFloat
+		  ifTrue: [ 3 ]
+		  ifFalse: [
+				  aValue isNumber
+					  ifTrue: [ 1 ]
+					  ifFalse: [ 0 ] ]
+]
+
+{ #category : 'reading' }
+AvroFloatSchema >> readPlainFrom: aDecoder [
+
+	^ aDecoder readFloat
+]
+
+{ #category : 'reading' }
+AvroFloatSchema >> skipIn: aDecoder [
+
+	aDecoder skipBytes: 4
+]
+
+{ #category : 'writing' }
+AvroFloatSchema >> writeJson: aJsonValue on: anEncoder [
+
+	self writePlain: (AvroDoubleSchema floatFromJson: aJsonValue) on: anEncoder
+]
+
+{ #category : 'writing' }
+AvroFloatSchema >> writePlain: aValue on: anEncoder [
+
+	aValue isNumber ifFalse: [ ^ anEncoder fail: aValue isNot: 'a number' ].
+	anEncoder writeFloat: aValue asFloat
+]

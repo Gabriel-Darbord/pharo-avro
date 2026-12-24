@@ -1,0 +1,53 @@
+"
+My values are Strings, written in UTF-8. I refuse a ByteArray, and bytes that are not valid UTF-8.
+
+```
+(AvroSchema fromString: '""string""') encode: 'élan'
+```
+"
+Class {
+	#name : 'AvroStringSchema',
+	#superclass : 'AvroPrimitiveSchema',
+	#category : 'Avro-Schemas',
+	#package : 'Avro',
+	#tag : 'Schemas'
+}
+
+{ #category : 'accessing' }
+AvroStringSchema class >> typeName [
+	^ 'string'
+]
+
+{ #category : 'reading' }
+AvroStringSchema >> minimumSize [
+
+	^ 1
+]
+
+{ #category : 'writing' }
+AvroStringSchema >> plainRankOf: aValue in: anEncoder [
+
+	aValue isString ifFalse: [ ^ 0 ].
+	^ aValue isSymbol
+		  ifTrue: [ 3 ]
+		  ifFalse: [ 4 ]
+]
+
+{ #category : 'reading' }
+AvroStringSchema >> readPlainFrom: aDecoder [
+
+	^ aDecoder readString
+]
+
+{ #category : 'reading' }
+AvroStringSchema >> skipIn: aDecoder [
+
+	aDecoder skipBytes: (aDecoder readSizeOf: 'the string')
+]
+
+{ #category : 'writing' }
+AvroStringSchema >> writePlain: aValue on: anEncoder [
+
+	aValue isString ifFalse: [ ^ anEncoder fail: aValue isNot: 'a String' ].
+	anEncoder writeString: aValue
+]
