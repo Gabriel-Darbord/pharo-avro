@@ -20,6 +20,12 @@ AvroFloatSchema class >> typeName [
 	^ 'float'
 ]
 
+{ #category : 'resolving' }
+AvroFloatSchema >> isPromotedTo: aReaderSchema [
+
+	^ aReaderSchema typeName = 'double'
+]
+
 { #category : 'reading' }
 AvroFloatSchema >> minimumSize [
 
@@ -41,6 +47,15 @@ AvroFloatSchema >> plainRankOf: aValue in: anEncoder [
 AvroFloatSchema >> readPlainFrom: aDecoder [
 
 	^ aDecoder readFloat
+]
+
+{ #category : 'resolving' }
+AvroFloatSchema >> schemaToReadAs: aReaderSchema [
+	"My four bytes become a Float too."
+
+	^ self class = aReaderSchema class
+		  ifTrue: [ aReaderSchema ]
+		  ifFalse: [ self ]
 ]
 
 { #category : 'reading' }

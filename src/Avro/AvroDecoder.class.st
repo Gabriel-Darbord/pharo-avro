@@ -196,6 +196,23 @@ AvroDecoder >> readCountOfItemsOf: aMinimumSize [
 	^ count
 ]
 
+{ #category : 'records' }
+AvroDecoder >> readDefaultOf: aField [
+	"Answer the default of the field, from its own bytes."
+
+	| myBytes myPosition myLimit |
+	myBytes := bytes.
+	myPosition := position.
+	myLimit := limit.
+	bytes := aField defaultBytes.
+	position := 1.
+	limit := bytes size.
+	^ [ aField type readFrom: self ] ensure: [
+			  bytes := myBytes.
+			  position := myPosition.
+			  limit := myLimit ]
+]
+
 { #category : 'reading' }
 AvroDecoder >> readDouble [
 

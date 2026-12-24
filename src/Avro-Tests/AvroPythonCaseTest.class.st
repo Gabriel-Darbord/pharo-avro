@@ -47,6 +47,15 @@ AvroPythonCaseTest >> compare: aValue with: anExpectedValue [
 					  anExpectedValue printString } ]
 ]
 
+{ #category : 'helpers' }
+AvroPythonCaseTest >> compatibility: aCase [
+
+	| reader writer |
+	writer := self schemaOf: aCase.
+	reader := AvroSchema fromString: (aCase at: 'reader').
+	^ self compare: (reader canRead: writer) with: (aCase at: 'compatible')
+]
+
 { #category : 'kinds' }
 AvroPythonCaseTest >> decoderOf: aCase [
 
@@ -143,6 +152,12 @@ AvroPythonCaseTest >> testCanonicalForm [
 ]
 
 { #category : 'tests' }
+AvroPythonCaseTest >> testCompatibility [
+
+	self checkCasesOfKind: 'compatibility'
+]
+
+{ #category : 'tests' }
 AvroPythonCaseTest >> testFingerprint [
 
 	self checkCasesOfKind: 'fingerprint'
@@ -152,6 +167,12 @@ AvroPythonCaseTest >> testFingerprint [
 AvroPythonCaseTest >> testParse [
 
 	self checkCasesOfKind: 'parse'
+]
+
+{ #category : 'tests' }
+AvroPythonCaseTest >> testRead [
+
+	self checkCasesOfKind: 'read'
 ]
 
 { #category : 'tests' }

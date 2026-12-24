@@ -52,6 +52,12 @@ AvroArraySchema >> jsonWith: aPrinter [
 	^ aPrinter jsonOfArray: self
 ]
 
+{ #category : 'resolving' }
+AvroArraySchema >> matches: aWriterSchema [
+
+	^ (super matches: aWriterSchema) and: [ items matchesOrIsUnion: aWriterSchema items ]
+]
+
 { #category : 'reading' }
 AvroArraySchema >> minimumSize [
 
@@ -111,6 +117,12 @@ AvroArraySchema >> readJsonFrom: aDecoder [
 AvroArraySchema >> readPlainFrom: aDecoder [
 
 	^ self readFrom: aDecoder with: [ items readFrom: aDecoder ]
+]
+
+{ #category : 'resolving' }
+AvroArraySchema >> resolve: aWriterSchema with: aResolver [
+
+	^ aResolver resolveArray: aWriterSchema for: self
 ]
 
 { #category : 'reading' }

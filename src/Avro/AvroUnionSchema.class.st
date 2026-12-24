@@ -123,10 +123,17 @@ AvroUnionSchema >> plainRankOf: aValue in: anEncoder [
 { #category : 'reading' }
 AvroUnionSchema >> readBranchFrom: aDecoder [
 
+	^ branches at: (self readIndexFrom: aDecoder)
+]
+
+{ #category : 'reading' }
+AvroUnionSchema >> readIndexFrom: aDecoder [
+	"Answer the position of the branch, from 1."
+
 	| index |
 	index := aDecoder readLong.
 	^ (index between: 0 and: branches size - 1)
-		  ifTrue: [ branches at: index + 1 ]
+		  ifTrue: [ index + 1 ]
 		  ifFalse: [
 				  aDecoder fail: ('the union has {1} types, and none has the index {2}' format: {
 							   branches size.

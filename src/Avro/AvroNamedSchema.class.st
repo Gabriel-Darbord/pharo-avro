@@ -71,6 +71,20 @@ AvroNamedSchema >> isNamed [
 	^ true
 ]
 
+{ #category : 'resolving' }
+AvroNamedSchema >> matches: aWriterSchema [
+
+	^ (super matches: aWriterSchema) and: [ self matchesNameOf: aWriterSchema ]
+]
+
+{ #category : 'resolving' }
+AvroNamedSchema >> matchesNameOf: aWriterSchema [
+	"The specification compares names without their namespace. I do the same with my aliases."
+
+	^ name = aWriterSchema name or: [
+		  aliases anySatisfy: [ :each | (each copyAfterLast: $.) = aWriterSchema name or: [ each = aWriterSchema name ] ] ]
+]
+
 { #category : 'accessing' }
 AvroNamedSchema >> name [
 	"My name without the namespace."

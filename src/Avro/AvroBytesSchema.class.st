@@ -33,6 +33,12 @@ AvroBytesSchema >> accepts: aValue [
 	^ aValue isKindOf: ByteArray
 ]
 
+{ #category : 'resolving' }
+AvroBytesSchema >> isPromotedTo: aReaderSchema [
+
+	^ aReaderSchema typeName = 'string'
+]
+
 { #category : 'reading' }
 AvroBytesSchema >> minimumSize [
 

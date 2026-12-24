@@ -15,3 +15,19 @@ AvroLogicalType class >> for: aSchema [
 
 	^ nil
 ]
+
+{ #category : 'resolving' }
+AvroLogicalType >> conflictWith: aLogicalType [
+	"Answer why I cannot read what was written with the other type, or nil."
+
+	^ nil
+]
+
+{ #category : 'resolving' }
+AvroLogicalType >> logicalTypeForDataOf: aLogicalType [
+	"Answer the logical type that reads what was written with the other one, which may be nil. It is the other one when its values are of the same kind as mine."
+
+	^ (aLogicalType isNotNil and: [ aLogicalType valueKind = self valueKind ])
+		  ifTrue: [ aLogicalType ]
+		  ifFalse: [ self ]
+]

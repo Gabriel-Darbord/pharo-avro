@@ -136,6 +136,13 @@ AvroSchema >> bytesFromJson: aJsonValue [
 		  contents
 ]
 
+{ #category : 'resolving' }
+AvroSchema >> canRead: aSchema [
+	"Say whether I can read all data that is written with the other schema."
+
+	^ (self incompatibilitiesWith: aSchema) isEmpty
+]
+
 { #category : 'canonical form' }
 AvroSchema >> canonicalForm [
 	"Answer the Parsing Canonical Form: the text without all that does not change how data is read. Two schemas with the same canonical form read the same bytes in the same way."
@@ -159,6 +166,13 @@ AvroSchema >> decode: aByteArray [
 	value := decoder decode: self.
 	decoder checkAtEnd.
 	^ value
+]
+
+{ #category : 'resolving' }
+AvroSchema >> decode: aByteArray writtenWith: aSchema [
+	"Answer the value as one of mine. For many values, ask readerOf: once."
+
+	^ (self readerOf: aSchema) decode: aByteArray
 ]
 
 { #category : 'JSON data' }
@@ -221,6 +235,15 @@ AvroSchema >> hash [
 	^ self fingerprint hash
 ]
 
+{ #category : 'resolving' }
+AvroSchema >> incompatibilitiesWith: aSchema [
+	"Answer all reasons why I cannot read some data that is written with the other schema."
+
+	^ AvroResolver new
+		  resolve: aSchema for: self;
+		  incompatibilities
+]
+
 { #category : 'testing' }
 AvroSchema >> isNamed [
 
@@ -231,6 +254,19 @@ AvroSchema >> isNamed [
 AvroSchema >> isNull [
 
 	^ false
+]
+
+{ #category : 'resolving' }
+AvroSchema >> isPromotedTo: aReaderSchema [
+	"Say whether a reader can take my values as values of a larger type."
+
+	^ false
+]
+
+{ #category : 'testing' }
+AvroSchema >> isReadable [
+
+	^ true
 ]
 
 { #category : 'testing' }
@@ -270,6 +306,16 @@ AvroSchema >> jsonWith: aPrinter [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'resolving' }
+AvroSchema >> logicalConflictWith: aWriterSchema [
+	"Answer why the logical types make it impossible to read the data, or nil."
+
+	| type writerType |
+	type := logicalType ifNil: [ ^ nil ].
+	writerType := aWriterSchema logicalType ifNil: [ ^ nil ].
+	^ type conflictWith: writerType
+]
+
 { #category : 'accessing' }
 AvroSchema >> logicalType [
 	"How the values of my type become more precise objects, such as a Date. It is nil if I have none, and if it is unknown or not valid."
@@ -281,6 +327,19 @@ AvroSchema >> logicalType [
 AvroSchema >> logicalType: aLogicalType [
 
 	logicalType := aLogicalType
+]
+
+{ #category : 'resolving' }
+AvroSchema >> matches: aWriterSchema [
+	"Say whether the types match as the specification says, without a look at the fields of records or the symbols of enums. None of us is a union."
+
+	^ self class = aWriterSchema class
+]
+
+{ #category : 'resolving' }
+AvroSchema >> matchesOrIsUnion: aWriterSchema [
+
+	^ self isUnion or: [ aWriterSchema isUnion or: [ self matches: aWriterSchema ] ]
 ]
 
 { #category : 'canonical form' }
@@ -354,6 +413,37 @@ AvroSchema >> readPlainFrom: aDecoder [
 	^ self subclassResponsibility
 ]
 
+{ #category : 'resolving' }
+AvroSchema >> readerOf: aSchema [
+	"Answer a schema that reads data written with the other schema, and answers values of mine. Keep it when there is more than one value to read. Signal an AvroResolutionError when none of its values can become one of mine."
+
+	| reader |
+	(self = aSchema and: [ self readsItself ]) ifTrue: [ ^ self ].
+	reader := AvroResolver new resolve: aSchema for: self.
+	^ reader isReadable
+		  ifTrue: [ reader ]
+		  ifFalse: [ AvroResolutionError signalAll: reader incompatibilities at: nil ]
+]
+
+{ #category : 'resolving' }
+AvroSchema >> readsItself [
+	"Say whether each value keeps its type when it is read with me. In a union of double and int an int does not: the reader takes the first type that matches."
+
+	| resolver |
+	resolver := AvroResolver new.
+	self allSchemasDo: [ :schema |
+			(schema isUnion and: [ schema branches anySatisfy: [ :branch | (resolver branchOf: schema for: branch) ~~ branch ] ]) ifTrue: [
+				^ false ] ].
+	^ true
+]
+
+{ #category : 'resolving' }
+AvroSchema >> resolve: aWriterSchema with: aResolver [
+	"Tell the resolver of which type I am."
+
+	^ self subclassResponsibility
+]
+
 { #category : 'canonical form' }
 AvroSchema >> sha256Fingerprint [
 
@@ -380,6 +470,18 @@ AvroSchema >> typeNamed: aFullName [
 
 	self allSchemasDo: [ :each | (each isNamed and: [ each fullName = aFullName ]) ifTrue: [ ^ each ] ].
 	^ nil
+]
+
+{ #category : 'resolving' }
+AvroSchema >> withLogicalType: aLogicalType [
+	"Answer a schema that reads the same bytes with another logical type."
+
+	^ logicalType == aLogicalType
+		  ifTrue: [ self ]
+		  ifFalse: [
+				  self copy
+					  logicalType: aLogicalType;
+					  yourself ]
 ]
 
 { #category : 'accessing' }

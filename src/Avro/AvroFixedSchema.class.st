@@ -32,6 +32,12 @@ AvroFixedSchema >> jsonWith: aPrinter [
 	^ aPrinter jsonOfFixed: self
 ]
 
+{ #category : 'resolving' }
+AvroFixedSchema >> matches: aWriterSchema [
+
+	^ (super matches: aWriterSchema) and: [ size = aWriterSchema size and: [ (self logicalConflictWith: aWriterSchema) isNil ] ]
+]
+
 { #category : 'reading' }
 AvroFixedSchema >> minimumSize [
 
@@ -56,6 +62,12 @@ AvroFixedSchema >> readJsonFrom: aDecoder [
 AvroFixedSchema >> readPlainFrom: aDecoder [
 
 	^ aDecoder readFixed: size
+]
+
+{ #category : 'resolving' }
+AvroFixedSchema >> resolve: aWriterSchema with: aResolver [
+
+	^ aResolver resolveFixed: aWriterSchema for: self
 ]
 
 { #category : 'accessing' }

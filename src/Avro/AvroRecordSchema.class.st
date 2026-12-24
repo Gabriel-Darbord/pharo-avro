@@ -174,6 +174,12 @@ AvroRecordSchema >> readPlainFrom: aDecoder [
 	^ aDecoder recordOf: self values: values
 ]
 
+{ #category : 'resolving' }
+AvroRecordSchema >> resolve: aWriterSchema with: aResolver [
+
+	^ aResolver resolveRecord: aWriterSchema for: self
+]
+
 { #category : 'reading' }
 AvroRecordSchema >> skipIn: aDecoder [
 

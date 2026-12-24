@@ -82,6 +82,12 @@ AvroEnumSchema >> readPlainFrom: aDecoder [
 							   index }) ]
 ]
 
+{ #category : 'resolving' }
+AvroEnumSchema >> resolve: aWriterSchema with: aResolver [
+
+	^ aResolver resolveEnum: aWriterSchema for: self
+]
+
 { #category : 'reading' }
 AvroEnumSchema >> skipIn: aDecoder [
 

@@ -32,6 +32,12 @@ AvroMapSchema >> jsonWith: aPrinter [
 	^ aPrinter jsonOfMap: self
 ]
 
+{ #category : 'resolving' }
+AvroMapSchema >> matches: aWriterSchema [
+
+	^ (super matches: aWriterSchema) and: [ values matchesOrIsUnion: aWriterSchema values ]
+]
+
 { #category : 'reading' }
 AvroMapSchema >> minimumSize [
 
@@ -83,6 +89,12 @@ AvroMapSchema >> readJsonFrom: aDecoder [
 AvroMapSchema >> readPlainFrom: aDecoder [
 
 	^ self readFrom: aDecoder into: Dictionary with: [ values readFrom: aDecoder ]
+]
+
+{ #category : 'resolving' }
+AvroMapSchema >> resolve: aWriterSchema with: aResolver [
+
+	^ aResolver resolveMap: aWriterSchema for: self
 ]
 
 { #category : 'reading' }

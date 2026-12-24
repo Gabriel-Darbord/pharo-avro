@@ -18,6 +18,12 @@ AvroStringSchema class >> typeName [
 	^ 'string'
 ]
 
+{ #category : 'resolving' }
+AvroStringSchema >> isPromotedTo: aReaderSchema [
+
+	^ aReaderSchema typeName = 'bytes'
+]
+
 { #category : 'reading' }
 AvroStringSchema >> minimumSize [
 

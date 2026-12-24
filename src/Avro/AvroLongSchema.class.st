@@ -24,6 +24,12 @@ AvroLongSchema >> accepts: aValue [
 	^ aValue isInteger and: [ aValue between: -16r8000000000000000 and: 16r7FFFFFFFFFFFFFFF ]
 ]
 
+{ #category : 'resolving' }
+AvroLongSchema >> isPromotedTo: aReaderSchema [
+
+	^ #( 'float' 'double' ) includes: aReaderSchema typeName
+]
+
 { #category : 'reading' }
 AvroLongSchema >> minimumSize [
 
@@ -43,6 +49,17 @@ AvroLongSchema >> plainRankOf: aValue in: anEncoder [
 AvroLongSchema >> readPlainFrom: aDecoder [
 
 	^ aDecoder readLong
+]
+
+{ #category : 'resolving' }
+AvroLongSchema >> schemaToReadAs: aReaderSchema [
+
+	^ self class = aReaderSchema class
+		  ifTrue: [ aReaderSchema ]
+		  ifFalse: [
+				  AvroPromotedSchema new
+					  setWriter: self reader: aReaderSchema;
+					  yourself ]
 ]
 
 { #category : 'reading' }
