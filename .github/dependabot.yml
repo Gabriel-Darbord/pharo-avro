@@ -1,0 +1,12 @@
+version: 2
+updates:
+  # Keeps the commits that the workflows pin their actions to current, in one
+  # pull request a month. The versions of the Python libraries are not here:
+  # the comparison is written for exactly these versions.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

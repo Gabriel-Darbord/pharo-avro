@@ -1,0 +1,15 @@
+SmalltalkCISpec {
+	#loading : [
+		SCIMetacelloLoadSpec {
+			#baseline : 'Avro',
+			#directory : 'src',
+			#load : [ 'Tests' ],
+			#onConflict : #useIncoming,
+			#onUpgrade : #useIncoming,
+			#platforms : [ #pharo ]
+		}
+	],
+	#testing : {
+		#packages : [ 'Avro-Tests' ]
+	}
+}

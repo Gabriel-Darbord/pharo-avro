@@ -1,0 +1,42 @@
+[
+  {
+    "numbers": [9],
+    "reason": "The specification has three fingerprints: CRC-64-AVRO, MD5 and SHA-256. The Python package also takes any other algorithm of its hashlib, such as SHA-384."
+  },
+  {
+    "numbers": [222, 350, 351, 352, 443],
+    "reason": "The schema uses the type MD5 twice. The Python package writes its definition twice in the canonical form, and that text is no valid schema. Java and this library write the name the second time."
+  },
+  {
+    "numbers": [437],
+    "reason": "The Python package keeps the type 'error' in the canonical form. An error is a record for who reads the bytes, and Java and this library write 'record'."
+  },
+  {
+    "numbers": [457, 459, 461, 463, 465, 467, 469, 471, 473, 475, 477, 479, 481, 491, 493, 495, 497, 499, 501, 503, 505, 507, 509, 511],
+    "reason": "The schema is a primitive type with attributes. The rule PRIMITIVES of the canonical form asks for its simple form, such as \"int\". The Python package writes {\"type\":\"int\"}."
+  },
+  {
+    "numbers": [515],
+    "reason": "The data has an index of an enum that its own schema does not have. Such data is damaged, and this library gives an error. The Python package takes the default of the enum; the specification has the default only for a symbol that the reader does not know."
+  },
+  {
+    "numbers": [611, 613, 629],
+    "reason": "The Python package reads a text with the logical type uuid as a text, exactly as it is written. This library answers a UUID, also when the text has no hyphens."
+  },
+  {
+    "numbers": [685, 686, 688, 689],
+    "reason": "An int is read as a float or a double. The Python package answers the int, because 219 and 219.0 are equal there. This library answers a Float."
+  },
+  {
+    "numbers": [700, 710],
+    "reason": "The default of bytes and fixed is a text whose characters are the bytes, so U+00FF is the byte 255. The Python package takes the UTF-8 form of the text."
+  },
+  {
+    "numbers": [706],
+    "reason": "A float has 32 bits, so its default 1.1 is the nearest number of 32 bits, as it is in data. The Python package answers the number of 64 bits from the JSON text."
+  },
+  {
+    "numbers": [763],
+    "reason": "The case lowers the limit for the number of items in a collection with a setting of the Python package. This library has the limit maximumFreeValues, which has its own tests."
+  }
+]

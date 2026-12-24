@@ -1,0 +1,14 @@
+# What random_comparison.py, speed.py and extract_cases.py need. The rules of the comparison are
+# written for exactly these versions. The hashes are those of the wheels for Python 3.13 and of
+# the sources.
+avro==1.12.2 \
+    --hash=sha256:bcbed5da65d298cb4ceb1e61f1a61b5b9fb180049c904f4045022338a95bf686 \
+    --hash=sha256:e900e7b59a4781f63d9e935e88f6ec50c4d60be3f4adf9c63b51ed39d578fe08
+fastavro==1.14.0 \
+    --hash=sha256:b582ed023de6851e7f6331b40551439dcfee50245fa1934cec01aadb5eb28062 \
+    --hash=sha256:114661bc875a796473420bda64b1a6d13f439fc2477e8f4de3a64e4dfb450766 \
+    --hash=sha256:ac346ca21e8dfe65ae9ce20b17eba21de57495fec62ea0bd8deb15cf7353fc79 \
+    --hash=sha256:002fe4b095acf6a74ffb1c1d50d056720b48bcf50f3e2883ff86dfd2a88501d8 \
+    --hash=sha256:7537da515995aa34b64d3b9544d959efdcb1bc136d017ff95ecdf583fcf18926 \
+    --hash=sha256:8f9859d03dff364c55a7bcd34733ab2198b418668180c326780adf04af410dc2 \
+    --hash=sha256:4f613bc4d666ccc25b6568197f223ecab691016147ed3ac9b851bd75446f0e75
