@@ -2,6 +2,13 @@
 I read the fields in the order of the writer, and put them where the reader has them. I skip what the reader does not know, and take the default for what the writer did not know.
 
 types and targets have an element for each field of the writer: what reads or skips it, and its position in the record of the reader, or 0.
+
+```
+| writer reader |
+writer := AvroSchema fromString: '{""type"":""record"",""name"":""Point"",""fields"":[{""name"":""x"",""type"":""int""},{""name"":""y"",""type"":""int""}]}'.
+reader := AvroSchema fromString: '{""type"":""record"",""name"":""Point"",""fields"":[{""name"":""y"",""type"":""int""},{""name"":""z"",""type"":""int"",""default"":0}]}'.
+(reader readerOf: writer) decode: #[ 2 4 ]
+```
 "
 Class {
 	#name : 'AvroResolvedRecord',

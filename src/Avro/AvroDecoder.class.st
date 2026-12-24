@@ -5,7 +5,7 @@ I read values from the bytes of a ByteArray, one after the other.
 | decoder schema |
 schema := AvroSchema fromString: '""int""'.
 decoder := AvroDecoder on: #[ 2 4 6 ].
-[ decoder atEnd ] whileFalse: [ Transcript showln: (decoder decode: schema) asString ]
+Array streamContents: [ :out | [ decoder atEnd ] whileFalse: [ out nextPut: (decoder decode: schema) ] ]
 ```
 
 The bytes may come from a stranger, so I trust none of them. A length is compared with the bytes that are left before anything is made for it. Some values take no byte at all, such as null or a record without fields, and an array can claim any number of them: I read maximumFreeValues of them for each value that I am asked for, and no more. That is a million at first.

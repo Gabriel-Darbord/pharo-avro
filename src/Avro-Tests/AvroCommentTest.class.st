@@ -1,0 +1,43 @@
+"
+I run the examples in the comments of the classes.
+"
+Class {
+	#name : 'AvroCommentTest',
+	#superclass : 'TestCase',
+	#category : 'Avro-Tests-Documentation',
+	#package : 'Avro-Tests',
+	#tag : 'Documentation'
+}
+
+{ #category : 'helpers' }
+AvroCommentTest >> examplesOf: aClass [
+
+	| parts |
+	parts := aClass comment splitOn: '```'.
+	^ (2 to: parts size - 1 by: 2) collect: [ :index | parts at: index ]
+]
+
+{ #category : 'running' }
+AvroCommentTest >> tearDown [
+	"The example of AvroClassMaker makes this package."
+
+	(self packageOrganizer packageNamed: 'Example-Records' ifAbsent: [ nil ]) ifNotNil: [ :package | package removeFromSystem ].
+	super tearDown
+]
+
+{ #category : 'tests' }
+AvroCommentTest >> testEachClassHasExamplesThatRun [
+
+	#( 'Avro' 'Avro-Inspector' ) do: [ :name |
+			(self packageOrganizer packageNamed: name) definedClasses do: [ :class |
+					| examples |
+					examples := self examplesOf: class.
+					self assert: examples isNotEmpty description: class name , ' has no example'.
+					examples do: [ :each |
+							[ class compiler evaluate: each ]
+								on: Error
+								do: [ :error |
+										self fail: ('the example of {1}: {2}' format: {
+													 class name.
+													 error description }) ] ] ] ]
+]

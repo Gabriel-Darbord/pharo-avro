@@ -2,6 +2,14 @@
 I make a class for each record of a schema that has none yet: with a variable and two accessors for each field. AvroMapper sends me with makeClassesIn:prefix:.
 
 I never replace a class that is there. A field whose name would be an important message of all objects, such as class or hash, or a word of the language, such as self, gets the end ""Value"": classValue.
+
+```
+| schema mapper |
+schema := AvroSchema fromString: '{""type"":""record"",""name"":""Point"",""fields"":[{""name"":""x"",""type"":""int""},{""name"":""y"",""type"":""int""}]}'.
+mapper := AvroMapper on: schema.
+mapper makeClassesIn: 'Example-Records' prefix: 'Example'.
+mapper decode: #[ 2 4 ]
+```
 "
 Class {
 	#name : 'AvroClassMaker',

@@ -1,5 +1,9 @@
 "
 I read a value that belongs to one type of a union of the reader. It becomes an AvroBranch when the decoder keeps branches.
+
+```
+((AvroSchema fromString: '[""null"",""string""]') readerOf: (AvroSchema fromString: '""string""')) decode: #[ 2 65 ]
+```
 "
 Class {
 	#name : 'AvroResolvedBranch',

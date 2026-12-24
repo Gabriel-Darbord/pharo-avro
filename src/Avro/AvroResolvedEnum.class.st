@@ -1,5 +1,12 @@
 "
 I read a symbol of the writer. My symbols are those of the writer, but one that the reader does not have is replaced by the default of the reader, or by nil if there is none.
+
+```
+| writer reader |
+writer := AvroSchema fromString: '{""type"":""enum"",""name"":""Size"",""symbols"":[""S"",""M"",""XL""]}'.
+reader := AvroSchema fromString: '{""type"":""enum"",""name"":""Size"",""symbols"":[""S"",""M"",""OTHER""],""default"":""OTHER""}'.
+(reader readerOf: writer) decode: #[ 4 ]
+```
 "
 Class {
 	#name : 'AvroResolvedEnum',
