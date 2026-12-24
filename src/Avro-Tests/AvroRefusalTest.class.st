@@ -38,9 +38,55 @@ AvroRefusalTest >> refuse: aByteArray as: aSchemaText [
 ]
 
 { #category : 'helpers' }
+AvroRefusalTest >> shouldnt: aBlock allocateMoreThan: aSize [
+	"Count all bytes that the block takes, also those that are free again after it."
+
+	| before |
+	before := Smalltalk vm parameterAt: 34.
+	aBlock value.
+	self assert: (Smalltalk vm parameterAt: 34) - before <= aSize
+]
+
+{ #category : 'helpers' }
 AvroRefusalTest >> shouldnt: aBlock takeMoreThan: aDuration [
 
 	self assert: aBlock timeToRun <= aDuration
+]
+
+{ #category : 'tests' }
+AvroRefusalTest >> testArraysThatClaimTheSameBytes [
+	"Each of the arrays inside each other says that it has 20000 elements, and there are 20000 bytes for all of them."
+
+	| text bytes |
+	text := '"int"'.
+	120 timesRepeat: [ text := '\{"type":"array","items":{1}\}' format: { text } ].
+	bytes := (self bytesOf: (Array new: 120 withAll: 20000)) , (ByteArray new: 20000).
+	self refuse: bytes as: text.
+	self shouldnt: [ self should: [ (AvroSchema fromString: text) decode: bytes ] raise: AvroDecodeError ] allocateMoreThan: 2000000
+]
+
+{ #category : 'tests' }
+AvroRefusalTest >> testBlockOfNullsThatHasBytes [
+	"Five times null needs no byte. Who trusts the ten bytes goes into the next field."
+
+	| schema |
+	schema := '{"type":"array","items":"null"}'.
+	self refuse: (self bytesOf: #( -5 10 )) , (ByteArray new: 11) as: schema.
+	self assert: ((AvroSchema fromString: schema) decode: (self bytesOf: #( -5 0 0 ))) equals: (Array new: 5)
+]
+
+{ #category : 'tests' }
+AvroRefusalTest >> testBlockThatDoesNotEndWhereItSays [
+	"The block has one item of one byte, and says that it has three bytes. A reader without this field goes three bytes further."
+
+	#( '{"type":"array","items":"int"}' '{"type":"map","values":"null"}' ) do: [ :type |
+			| schema |
+			schema := AvroSchema fromString:
+				          ('\{"type":"record","name":"R","fields":[\{"name":"a","type":{1}\},\{"name":"b","type":"bytes"\}]\}' format:
+					           { type }).
+			self should: [ schema decode: #[ 1 6 0 0 4 0 0 ] ] raise: AvroDecodeError.
+			self should: [ schema jsonFromBytes: #[ 1 6 0 0 4 0 0 ] ] raise: AvroDecodeError.
+			self assert: ((schema decode: #[ 1 2 0 0 4 0 0 ]) at: 'b') equals: #[ 0 0 ] ]
 ]
 
 { #category : 'tests' }
@@ -66,6 +112,25 @@ AvroRefusalTest >> testDataThatEndsTooEarly [
 	0 to: bytes size - 1 do: [ :size |
 			self should: [ schema decode: (bytes first: size) ] raise: AvroDecodeError.
 			self should: [ (AvroDecoder on: (bytes first: size)) skip: schema ] raise: AvroDecodeError ]
+]
+
+{ #category : 'tests' }
+AvroRefusalTest >> testFieldsThatTakeNoByte [
+	"Three bytes say that there are 5000 records, and each of them has 256 fields."
+
+	| fields text bytes |
+	fields := ',' join: ((1 to: 256) collect: [ :index | '\{"name":"f{1}","type":"null"\}' format: { index } ]).
+	text := '\{"type":"array","items":\{"type":"record","name":"R","fields":[{1}]\}\}'.
+	bytes := self bytesOf: #( 5000 0 ).
+	self refuse: bytes as: (text format: { fields }).
+	self should: [ (AvroSchema fromString: (text format: { fields })) jsonFromBytes: bytes ] raise: AvroDecodeError.
+	self
+		should: [
+				(AvroSchema fromString: (text format: { (fields copyReplaceAll: '"null"' with: '"null","default":null') }))
+					decode: bytes
+					writtenWith: (AvroSchema fromString: (text format: { '' })) ]
+		raise: AvroDecodeError.
+	self refuse: (self bytesOf: #( 5000 )) , (ByteArray new: 5001) as: (text format: { ('{"name":"b","type":"boolean"},' , fields) })
 ]
 
 { #category : 'tests' }

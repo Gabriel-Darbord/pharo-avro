@@ -77,6 +77,12 @@ AvroDecimalType >> conflictWith: aLogicalType [
 					  scale } ]
 ]
 
+{ #category : 'testing' }
+AvroDecimalType >> hasSameUnitAs: aLogicalType [
+
+	^ (super hasSameUnitAs: aLogicalType) and: [ (self conflictWith: aLogicalType) isNil ]
+]
+
 { #category : 'converting' }
 AvroDecimalType >> plainValueFor: aValue in: anEncoder [
 

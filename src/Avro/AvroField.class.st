@@ -22,7 +22,8 @@ Class {
 		'default',
 		'hasDefault',
 		'defaultBytes',
-		'attributes'
+		'attributes',
+		'defaultProblem'
 	],
 	#category : 'Avro-Schemas',
 	#package : 'Avro',
@@ -55,6 +56,20 @@ AvroField >> attributes: aDictionary [
 	attributes := aDictionary ifNotEmpty: [ aDictionary ] ifEmpty: [ nil ]
 ]
 
+{ #category : 'private' }
+AvroField >> checkDefaultWith: aDefaultEncoder [
+	"Signal an AvroError when my default is no value of my type. The text 'x' is a string, but no UUID, so I also read the bytes."
+
+	[
+		self encodeDefaultWith: aDefaultEncoder.
+		self defaultValue ]
+		on: AvroError
+		do: [ :error |
+				defaultBytes := nil.
+				defaultProblem := error messageText.
+				error pass ]
+]
+
 { #category : 'accessing' }
 AvroField >> default [
 	"The JSON value of my default. It is also nil when I have none: ask hasDefault."
@@ -73,9 +88,21 @@ AvroField >> default: aJsonValue [
 AvroField >> defaultBytes [
 	"Answer my default as the bytes that a writer would have written for it."
 
+	defaultProblem ifNotNil: [
+			^ AvroError signal: ('the default of the field "{1}" does not fit its type: {2}' format: {
+						   name.
+						   defaultProblem }) ].
 	^ defaultBytes ifNil: [
 			  hasDefault ifFalse: [ ^ AvroError signal: ('the field "{1}" has no default' format: { name }) ].
-			  self encodeDefaultWith: AvroDefaultEncoder new ]
+			  self encodeDefaultWith: AvroDefaultEncoder new.
+			  defaultBytes ]
+]
+
+{ #category : 'accessing' }
+AvroField >> defaultProblem [
+	"Why my default is no value of my type, or nil. Only a lenient parser lets such a default pass."
+
+	^ defaultProblem
 ]
 
 { #category : 'accessing' }
@@ -103,13 +130,19 @@ AvroField >> encodeDefaultWith: aDefaultEncoder [
 	aDefaultEncoder
 		reset;
 		encodeJson: default as: type.
-	^ defaultBytes := aDefaultEncoder contents
+	defaultBytes := aDefaultEncoder contents
 ]
 
 { #category : 'testing' }
 AvroField >> hasDefault [
 
 	^ hasDefault
+]
+
+{ #category : 'testing' }
+AvroField >> hasUsableDefault [
+
+	^ hasDefault and: [ defaultProblem isNil ]
 ]
 
 { #category : 'initialization' }

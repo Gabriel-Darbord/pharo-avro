@@ -51,6 +51,24 @@ AvroFileTest >> testAppend [
 ]
 
 { #category : 'tests - appending' }
+AvroFileTest >> testAppendAfterMarkerInARecord [
+	"The last record ends with the marker of the file, and the end of its block is missing."
+
+	| bytes marker |
+	marker := (1 to: 16) asByteArray.
+	file avroWrite: (AvroSchema fromString: '"bytes"') do: [ :writer |
+			writer
+				syncMarker: marker;
+				nextPut: marker ].
+	bytes := file binaryReadStreamDo: [ :stream | stream upToEnd ].
+	file ensureDelete.
+	file binaryWriteStreamDo: [ :stream | stream nextPutAll: (bytes allButLast: 16) ].
+	self assert: (bytes allButLast: 16) , marker equals: bytes.
+	self assert: ((bytes allButLast: 16) last: 16) equals: marker.
+	self should: [ file avroAppendDo: [ :writer | writer nextPut: marker ] ] raise: AvroFileError
+]
+
+{ #category : 'tests - appending' }
 AvroFileTest >> testAppendNothing [
 
 	| before |
@@ -69,6 +87,39 @@ AvroFileTest >> testAppendToDamagedFile [
 			stream setToEnd.
 			stream nextPutAll: #[ 2 3 ] ].
 	self should: [ file avroAppendDo: [ :writer | writer nextPut: 1 ] ] raise: AvroFileError
+]
+
+{ #category : 'tests - appending' }
+AvroFileTest >> testAppendWithMapperOfOtherLogicalTypes [
+	"The canonical form has no logical types. The numbers in the file would get another unit."
+
+	| texts moment |
+	texts := #( 'timestamp-micros' 'timestamp-millis' 'timestamp-micros","doc":"When' ) collect: [ :each |
+		         '\{"type":"long","logicalType":"{1}"\}' format: { each } ].
+	moment := DateAndTime
+		          year: 2026
+		          month: 1
+		          day: 31
+		          hour: 12
+		          minute: 30
+		          second: 5
+		          offset: 0 hours.
+	file avroWrite: (AvroSchema fromString: texts first) do: [ :writer | writer nextPut: moment ].
+	self
+		should: [ file avroAppendDo: [ :writer | writer mapper: (AvroMapper on: (AvroSchema fromString: texts second)) ] ]
+		raise: AvroFileError
+		whoseDescriptionIncludes: 'logical types'
+		description: 'the error does not name the logical types'.
+	self
+		should: [ file avroAppendDo: [ :writer | writer mapper: (AvroMapper on: (AvroSchema fromString: '"long"')) ] ]
+		raise: AvroFileError.
+	file avroAppendDo: [ :writer |
+			writer
+				mapper: (AvroMapper on: (AvroSchema fromString: texts third));
+				nextPut: moment ].
+	self assert: (file avroReadDo: [ :reader | reader upToEnd ]) equals: {
+			moment.
+			moment }
 ]
 
 { #category : 'tests - damaged files' }
@@ -173,6 +224,22 @@ AvroFileTest >> testHugeSizes [
 	self assert: (self errorOf: header , #[ 2 1 0 0 ]) equals: 'a block has a negative size'.
 	self assert: (self errorOf: header , #[ 1 1 0 0 ]) equals: 'a block has a negative number of records'.
 	self assert: (self errorOf: header , (ByteArray new: 11 withAll: 255)) equals: 'a number has more than 10 bytes'
+]
+
+{ #category : 'tests - appending' }
+AvroFileTest >> testIsCompleteKeepsThePosition [
+
+	| bytes |
+	self writeNumbers: 30 codec: 'null'.
+	bytes := file binaryReadStreamDo: [ :stream | stream upToEnd ].
+	{
+		(bytes -> true).
+		(bytes allButLast -> false) } do: [ :each |
+			| reader |
+			reader := AvroFileReader on: each key readStream.
+			self assert: reader next equals: 1.
+			self assert: reader isComplete equals: each value.
+			self assert: reader next equals: 2 ]
 ]
 
 { #category : 'tests - positions' }

@@ -52,13 +52,12 @@ AvroIntSchema >> readPlainFrom: aDecoder [
 
 { #category : 'resolving' }
 AvroIntSchema >> schemaToReadAs: aReaderSchema [
+	"A long is read by me too, so that a number with more than 32 bits is an error."
 
-	^ (#( 'float' 'double' ) includes: aReaderSchema typeName)
-		  ifTrue: [
-				  AvroPromotedSchema new
-					  setWriter: self reader: aReaderSchema;
-					  yourself ]
-		  ifFalse: [ aReaderSchema ]
+	self class = aReaderSchema class ifTrue: [ ^ aReaderSchema ].
+	^ aReaderSchema typeName = 'long'
+		  ifTrue: [ self ]
+		  ifFalse: [ self promotedTo: aReaderSchema ]
 ]
 
 { #category : 'reading' }

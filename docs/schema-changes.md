@@ -62,9 +62,12 @@ an `AvroResolutionError` at once.
 Some points that the specification leaves open, or that surprise:
 
 - The names of types are compared without their namespace.
-- When the new schema is a union, a type with the same full name is taken first. Then
-  the first branch that fits is taken, in the order of the union. So write the narrow
-  types first: `["int","double"]`, and not `["double","int"]`.
+- When the new schema is a union, the first branch that fits is taken, in the order of
+  the union. So write the narrow types first: `["int","double"]`, and not
+  `["double","int"]`.
+- This is also true for two types with the same name in two namespaces, such as `a.User`
+  and `b.User`: a value of `b.User` is read as the first one of them. Give the types of a
+  union different names when the schema will change.
 - When both schemas are equal, every value keeps its branch.
 - An `int` or a `long` that becomes a `float` is not rounded to 32 bits.
 - The logical type of the new schema decides. When both have a time with another unit,

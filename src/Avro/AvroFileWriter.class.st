@@ -134,9 +134,11 @@ AvroFileWriter >> initialize [
 
 { #category : 'accessing' }
 AvroFileWriter >> mapper: aMapper [
-	"Write objects of the classes that the AvroMapper has. Its schema has to be the one of the file."
+	"Write objects of the classes that the AvroMapper has. Its schema has to be the one of the file. Only what does not change the data, such as the documentation, can be different."
 
 	(schema hasSameCanonicalFormAs: aMapper schema) ifFalse: [ ^ AvroFileError signal: 'the mapper has another schema than the file' ].
+	(schema hasSameLogicalTypesAs: aMapper schema) ifFalse: [
+		^ AvroFileError signal: 'the schema of the mapper has other logical types than the one of the file' ].
 	schema := aMapper schema.
 	encoder mapper: aMapper
 ]

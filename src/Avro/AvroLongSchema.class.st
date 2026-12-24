@@ -56,10 +56,7 @@ AvroLongSchema >> schemaToReadAs: aReaderSchema [
 
 	^ self class = aReaderSchema class
 		  ifTrue: [ aReaderSchema ]
-		  ifFalse: [
-				  AvroPromotedSchema new
-					  setWriter: self reader: aReaderSchema;
-					  yourself ]
+		  ifFalse: [ self promotedTo: aReaderSchema ]
 ]
 
 { #category : 'reading' }

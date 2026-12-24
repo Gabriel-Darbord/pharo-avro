@@ -295,7 +295,7 @@ def check_pairs(directory):
             for package in PACKAGES:
                 writer, reader = (package(text) for text in texts)
                 kind, theirs = outcome(lambda: writer.read(bytes.fromhex(content), reader))
-                if same(kind, theirs, result):
+                if same(kind, theirs, result, package is Avro, texts):
                     counts[f"{package.name} and Pharo {'read the same value' if kind == 'value' else 'refuse the value'}"] += 1
                 else:
                     reasons.append(reason_of(package, kind, theirs, texts[1], can_read, result) or f"{package.name}: {kind} {theirs}")
@@ -313,6 +313,7 @@ REASONS = {
     "avro reads bytes as a string without looking at them",
     "avro refuses a value although it says that it can read every value",
     "avro reads no string as bytes",
+    "avro takes the string of a union although bytes comes first",
     "avro does not look into a union when it compares types",
     "avro converts no number and no string in an array or map",
     "avro does not compare the types of the items of an empty array or map",
@@ -343,32 +344,51 @@ def reason_of(package, kind, theirs, reader, can_read, result):
         return "avro does not look into a union when it compares types"
     if kind == "error" and "Schemas do not match" in theirs and re.search('"type": "(array|map)",\n +"(items|values)": "(int|long|float|string|bytes)"', theirs):
         return "avro converts no number and no string in an array or map"
+    if kind == "value" and "value" in result and has_bytes_before_string(json.loads(reader)) and is_same(theirs, result["value"], {"int", "bytes", "string"}):
+        return "avro takes the string of a union although bytes comes first"
     if kind == "value" and "error" in result and "[]" in json.dumps(theirs):
         return "avro does not compare the types of the items of an empty array or map"
     return None
 
 
-def same(kind, theirs, result):
+def same(kind, theirs, result, is_avro, texts):
+    """avro reads an int as an int when the reader has a float, and bytes as bytes when it has a string. fastavro converts both."""
     if kind == "error" or "error" in result:
         return kind == "error" and "error" in result
-    return is_same(theirs, result["value"])
+    kept = set()
+    if is_avro:
+        kept.add("int")
+        if '"bytes"' in texts[0] and '"string"' in texts[1]:
+            kept.add("bytes")
+    return is_same(theirs, result["value"], kept)
 
 
-def is_same(theirs, ours):
-    """avro reads an int as an int when the reader has a float, and bytes as bytes when it has a string."""
-    if isinstance(theirs, list) and isinstance(ours, list):
-        return len(theirs) == len(ours) and all(map(is_same, theirs, ours))
+def is_same(theirs, ours, kept):
+    """Whether the values are equal, or differ only because the package keeps a value of a type in kept as it was written."""
     if theirs == ours:
         return True
+    if isinstance(theirs, list) and isinstance(ours, list):
+        return len(theirs) == len(ours) and all(is_same(*each, kept) for each in zip(theirs, ours))
     if isinstance(theirs, dict) and isinstance(ours, dict):
-        return theirs.keys() == ours.keys() and all(is_same(theirs[key], ours[key]) for key in ours)
+        return theirs.keys() == ours.keys() and all(is_same(theirs[key], ours[key], kept) for key in ours)
     if isinstance(theirs, int) and not isinstance(theirs, bool) and isinstance(ours, dict):
-        return tag(float(theirs)) == ours
+        return "int" in kept and tag(float(theirs)) == ours
     if isinstance(theirs, dict) and isinstance(ours, str):
-        return theirs == {"bytes": ours.encode().hex()}
+        return "bytes" in kept and theirs == {"bytes": ours.encode().hex()}
     if isinstance(theirs, str) and isinstance(ours, dict):
-        return ours == {"bytes": theirs.encode().hex()}
+        return "string" in kept and ours == {"bytes": theirs.encode().hex()}
     return False
+
+
+def has_bytes_before_string(schema):
+    """Whether a union in the schema has bytes, and string after it."""
+    if isinstance(schema, dict):
+        return any(map(has_bytes_before_string, schema.values()))
+    if not isinstance(schema, list):
+        return False
+    if "bytes" in schema and "string" in schema[schema.index("bytes"):]:
+        return True
+    return any(map(has_bytes_before_string, schema))
 
 
 def main():

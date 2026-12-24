@@ -23,7 +23,8 @@ mapper decode: bytes. "=> 1->'one'"
 What you do not say, the mapper finds by the name of the field. For the field `first_name`
 it looks for the messages `first_name` and `first_name:`, then for a variable with this
 name, and then for the same with `firstName`. A field that is not found is an
-`AvroMappingError` that says what to do.
+`AvroMappingError` that says what to do. It is also an error when two fields would have
+the same message, because one value would replace the other.
 
 `at:get:set:` takes selectors or blocks. The first block has the object, the second one
 has the object and the value.
@@ -54,6 +55,9 @@ file avroReadDo: [ :reader |
 	reader mapper: mapper.
 	reader next ]. "=> (3@4)"
 ```
+
+A writer refuses a mapper whose schema has other types or other logical types than the
+file. Its documentation can be different.
 
 `decode:writtenWith:` reads bytes of another schema. For a file, also send
 `readerSchema:` with the schema of the mapper.

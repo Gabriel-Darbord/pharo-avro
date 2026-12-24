@@ -66,6 +66,29 @@ AvroSchemaStoreTest >> testFrameOfARegistry [
 ]
 
 { #category : 'tests' }
+AvroSchemaStoreTest >> testFrameOfBytesHasNoLength [
+	"The registry leaves out the length only when the schema is bytes and nothing else."
+
+	| bytes union decimal |
+	bytes := AvroSchema fromString: '"bytes"'.
+	store at: 42 put: bytes.
+	self assert: (bytes encodeFramed: #[ 2 65 ] id: 42) equals: #[ 0 0 0 0 42 2 65 ].
+	self assert: ((AvroMapper on: bytes) encodeFramed: #[ 2 65 ] id: 42) equals: #[ 0 0 0 0 42 2 65 ].
+	self assert: (store decode: #[ 0 0 0 0 42 2 65 ]) equals: #[ 2 65 ].
+	self assert: (store decode: #[ 0 0 0 0 42 ]) equals: #[  ].
+	self assert: (store decode: #[ 0 0 0 0 42 65 100 97 ] as: (AvroSchema fromString: '"string"')) equals: 'Ada'.
+	self assert: (store decode: #[ 0 0 0 0 42 65 ] mapper: (AvroMapper on: bytes)) equals: #[ 65 ].
+	store add: bytes.
+	self assert: (store decode: (bytes encodeMessage: #[ 2 65 ])) equals: #[ 2 65 ].
+	union := AvroSchema fromString: '["null","bytes"]'.
+	self assert: (union encodeFramed: #[ 65 ] id: 1) equals: #[ 0 0 0 0 1 2 2 65 ].
+	decimal := AvroSchema fromString: '{"type":"bytes","logicalType":"decimal","precision":4,"scale":2}'.
+	store at: 2 put: decimal.
+	self assert: (decimal encodeFramed: 1.27s2 id: 2) equals: #[ 0 0 0 0 2 127 ].
+	self assert: (store decode: #[ 0 0 0 0 2 127 ]) equals: 1.27s2
+]
+
+{ #category : 'tests' }
 AvroSchemaStoreTest >> testLargestNumberOfARegistry [
 
 	| int |

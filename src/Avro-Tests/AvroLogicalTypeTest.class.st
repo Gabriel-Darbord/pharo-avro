@@ -54,6 +54,18 @@ AvroLogicalTypeTest >> testBigDecimal [
 	self should: [ (AvroSchema fromString: schema) encode: 1 / 3 ] failWith: 'decimal'
 ]
 
+{ #category : 'tests - decimal' }
+AvroLogicalTypeTest >> testBigDecimalOfManyBytesIsRefused [
+	"What I write can be read again: the longest number, and not one bit more."
+
+	| schema longest |
+	schema := AvroSchema fromString: '{"type":"bytes","logicalType":"big-decimal"}'.
+	longest := (1 bitShift: 420 * 8 - 1) - 1.
+	self assert: (schema decode: (schema encode: longest)) equals: longest.
+	self assert: (schema decode: (schema encode: longest negated - 1)) equals: longest negated - 1.
+	self should: [ schema encode: longest + 1 ] failWith: '420 bytes'
+]
+
 { #category : 'tests - time' }
 AvroLogicalTypeTest >> testDate [
 

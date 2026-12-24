@@ -15,6 +15,9 @@ Cases of the Python tests that differ on purpose are in `data/python/exceptions.
 with its reason. The test also fails when such a case begins to agree, so that the list
 stays true.
 
+Some of the Python tests give no case. They are in `data/python/silent.json`, each with
+its reason.
+
 ## Random schemas
 
 A script makes schemas and values, and writes them with both packages. Pharo reads what
@@ -53,6 +56,8 @@ known difference has a rule and a name in the script.
 - knows no `aliases`, and no `default` of an enum, when it reads with another schema;
 - answers the bytes when a schema reads `bytes` as `string`, also when they are no text,
   and does not read a `string` as `bytes`;
+- reads a `string` as the `string` of a union, also when `bytes` comes before it. The
+  specification asks for the first branch that fits;
 - converts no numbers in arrays and maps, and does not look into a union when it compares
   two types;
 - sometimes says that it can read every value, and then refuses one.

@@ -5,7 +5,7 @@ I follow the rules of the specification:
 
 - Names of types are compared without their namespace, and a type of the reader may have the name of the writer as an alias.
 - Fields are found by their name first, and then by their aliases.
-- For a union of the reader I take the first type that matches. A record, enum or fixed with the same full name comes before one with only the same short name.
+- For a union of the reader I take the first type that matches.
 - A type of a union of the writer, or a symbol of an enum, that the reader does not have is an error only when it is in the data. It is an incompatibility all the same.
 
 ```
@@ -40,7 +40,11 @@ AvroResolver >> addMissingField: aField of: aWriterSchema [
 		  place: self place , (path isEmpty
 				   ifTrue: [ aField name ]
 				   ifFalse: [ '.' , aField name ])
-		  reason: ('the writer has no such field in {1}, and the reader has no default for it' format: { aWriterSchema fullName })
+		  reason: ('the writer has no such field in {1}, and {2}' format: {
+					   aWriterSchema fullName.
+					   (aField defaultProblem
+						    ifNil: [ 'the reader has no default for it' ]
+						    ifNotNil: [ :problem | 'the default of the reader cannot be used: ' , problem ]) })
 ]
 
 { #category : 'private' }
@@ -55,11 +59,8 @@ AvroResolver >> at: aString resolve: aWriterSchema for: aReaderSchema [
 
 { #category : 'private - unions' }
 AvroResolver >> branchOf: aUnionSchema for: aWriterSchema [
-	"Answer the type of the union of the reader that takes the values of the writer, or nil. It is the first one that matches, as the specification says. Two named types can have the same name in two namespaces, and then the one with the same full name is meant."
+	"Answer the type of the union of the reader that takes the values of the writer, or nil. It is the first one that matches, as the specification says, and names are compared without their namespace."
 
-	aWriterSchema isNamed ifTrue: [
-			aUnionSchema branches do: [ :each |
-				(each isNamed and: [ each fullName = aWriterSchema fullName and: [ each matches: aWriterSchema ] ]) ifTrue: [ ^ each ] ] ].
 	^ aUnionSchema branches detect: [ :each | each matches: aWriterSchema ] ifNone: [ nil ]
 ]
 
@@ -238,7 +239,7 @@ AvroResolver >> resolveFieldsOf: aResolvedRecord [
 	reader fields with: matched do: [ :field :writerField |
 			writerField
 				ifNil: [
-						field hasDefault
+						field hasUsableDefault
 							ifTrue: [ aResolvedRecord addDefaultOf: field ]
 							ifFalse: [ aResolvedRecord addIncompatibilities: { (self addMissingField: field of: writer) } ] ]
 				ifNotNil: [

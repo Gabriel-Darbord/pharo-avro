@@ -72,6 +72,21 @@ AvroBinaryTest >> testArrayInBlocks [
 		equals: 8
 ]
 
+{ #category : 'tests - complex types' }
+AvroBinaryTest >> testArrayOfManyElements [
+	"The room for the elements grows while they are read, also over many small blocks."
+
+	| schema |
+	schema := AvroSchema fromString: '{"type":"array","items":"int"}'.
+	#( 63 64 65 128 129 1000 ) do: [ :size |
+			self assert: (schema decode: (schema encode: (1 to: size))) equals: (1 to: size) asArray.
+			self
+				assert: (schema decode: (ByteArray streamContents: [ :stream |
+								  size timesRepeat: [ stream nextPutAll: #[ 2 8 ] ].
+								  stream nextPut: 0 ]))
+				equals: (Array new: size withAll: 4) ]
+]
+
 { #category : 'tests - primitive types' }
 AvroBinaryTest >> testBoolean [
 
@@ -98,6 +113,15 @@ AvroBinaryTest >> testBytes [
 		as: '"bytes"'
 		failsAt: ''
 		because: '''a'', which is of class ByteString, is not a ByteArray'
+]
+
+{ #category : 'tests - primitive types' }
+AvroBinaryTest >> testBytesOfTwoMegabytes [
+
+	| schema bytes |
+	schema := AvroSchema fromString: '"bytes"'.
+	bytes := ByteArray new: 16r200000 withAll: 120.
+	self assert: (schema decode: (schema encode: bytes)) equals: bytes
 ]
 
 { #category : 'tests - unions' }
@@ -208,6 +232,24 @@ AvroBinaryTest >> testFloat [
 		failsAt: ''
 		because: '1.0e39 is too large for 32 bits'.
 	self assert: ((AvroSchema fromString: '"float"') decode: #[ 0 0 192 127 ]) isNaN
+]
+
+{ #category : 'tests - primitive types' }
+AvroBinaryTest >> testFloatThatIsTooLarge [
+	"An infinity can be written. A finite number does not become one."
+
+	#( '"float"' '"double"' ) do: [ :type |
+			| schema |
+			schema := AvroSchema fromString: type.
+			self should: [ schema encode: (10 raisedTo: 400) ] raise: AvroEncodeError.
+			self should: [ schema encode: (10 raisedTo: 400) negated / 3 ] raise: AvroEncodeError.
+			self
+				should: [
+						AvroSchema fromString: ('\{"type":"record","name":"R","fields":[\{"name":"x","type":{1},"default":1{2}\}]\}' format: {
+									 type.
+									 (String new: 400 withAll: $0) }) ]
+				raise: AvroSchemaError.
+			self assert: (schema decode: (schema encode: Float negativeInfinity)) equals: Float negativeInfinity ]
 ]
 
 { #category : 'tests - primitive types' }

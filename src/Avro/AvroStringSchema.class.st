@@ -45,6 +45,15 @@ AvroStringSchema >> readPlainFrom: aDecoder [
 	^ aDecoder readString
 ]
 
+{ #category : 'resolving' }
+AvroStringSchema >> schemaToReadAs: aReaderSchema [
+	"Bytes come from a text that I read first, because it has to be UTF-8."
+
+	^ self class = aReaderSchema class
+		  ifTrue: [ aReaderSchema ]
+		  ifFalse: [ self promotedTo: aReaderSchema ]
+]
+
 { #category : 'reading' }
 AvroStringSchema >> skipIn: aDecoder [
 

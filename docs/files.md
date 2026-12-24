@@ -109,6 +109,9 @@ large memory. These limits can be changed:
 | records, arrays and maps inside each other | `maximumDepth:` of its `decoder` | 10 000 |
 | values that take no byte, such as `null`, in one record | `maximumFreeValues:` of its `decoder` | one million |
 
+The defaults in a schema have a limit of their own, which is fixed: a million values, or
+16 megabytes, for all fields together.
+
 A block of 64 megabytes that is allowed can still hold millions of small values. When
 the data comes from strangers and memory is short, choose a lower limit.
 

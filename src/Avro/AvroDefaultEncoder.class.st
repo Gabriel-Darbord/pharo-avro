@@ -1,7 +1,7 @@
 "
 I turn the default of a field into bytes. The default is JSON too, but a value of a union has no name in it: the first branch that fits is meant. A field that is missing in the default of a record takes its own default.
 
-A small schema can describe an enormous default this way, so I stop after a million values.
+A small schema can describe enormous defaults this way, so I stop after a million values, or 16 megabytes. I count all that I wrote since I was made: one of me writes all defaults of a schema.
 
 ```
 AvroDefaultEncoder new
@@ -13,7 +13,8 @@ Class {
 	#name : 'AvroDefaultEncoder',
 	#superclass : 'AvroJsonDataEncoder',
 	#instVars : [
-		'steps'
+		'steps',
+		'finishedSize'
 	],
 	#category : 'Avro-Binary',
 	#package : 'Avro',
@@ -24,7 +25,7 @@ Class {
 AvroDefaultEncoder >> encodeJson: aJsonValue as: aSchema [
 
 	steps := steps + 1.
-	(steps > 1000000 or: [ position > 16r1000000 ]) ifTrue: [
+	(steps > 1000000 or: [ finishedSize + position > 16r1000000 ]) ifTrue: [
 		^ AvroDefaultTooLarge signal: 'the defaults of the schema have more than a million values, or 16 megabytes' ].
 	^ super encodeJson: aJsonValue as: aSchema
 ]
@@ -65,5 +66,14 @@ AvroDefaultEncoder >> errorClass [
 AvroDefaultEncoder >> initialize [
 
 	super initialize.
-	steps := 0
+	steps := 0.
+	finishedSize := 0
+]
+
+{ #category : 'initialization' }
+AvroDefaultEncoder >> reset [
+	"Begin the next default. The bytes of those before still count, because their fields keep them."
+
+	finishedSize := finishedSize + position.
+	super reset
 ]

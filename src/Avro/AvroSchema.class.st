@@ -245,7 +245,7 @@ AvroSchema >> frame: aByteArray id: anInteger [
 		^ AvroEncodeError signal: ('{1} is no number of a schema: it has to fit into 32 bits' format: { anInteger }) at: nil ].
 	header := ByteArray new: 5.
 	1 to: 4 do: [ :index | header at: index + 1 put: (anInteger byteAt: 5 - index) ].
-	^ header , aByteArray
+	^ header , (self withoutFrameLength: aByteArray)
 ]
 
 { #category : 'comparing' }
@@ -256,6 +256,22 @@ AvroSchema >> hasSameCanonicalFormAs: aSchema [
 ]
 
 { #category : 'comparing' }
+AvroSchema >> hasSameLogicalTypesAs: aSchema [
+	"Say whether the same objects become the same bytes with both of us. The canonical form does not tell this: it has no logical types."
+
+	| mine others |
+	mine := OrderedCollection new.
+	self allSchemasDo: [ :each | mine add: each logicalType ].
+	others := OrderedCollection new.
+	aSchema allSchemasDo: [ :each | others add: each logicalType ].
+	^ mine size = others size and: [
+			  (1 to: mine size) allSatisfy: [ :index |
+					  (mine at: index)
+						  ifNil: [ (others at: index) isNil ]
+						  ifNotNil: [ :type | (others at: index) isNotNil and: [ type hasSameUnitAs: (others at: index) ] ] ] ]
+]
+
+{ #category : 'comparing' }
 AvroSchema >> hash [
 
 	^ self fingerprint hash
@@ -263,8 +279,9 @@ AvroSchema >> hash [
 
 { #category : 'resolving' }
 AvroSchema >> incompatibilitiesWith: aSchema [
-	"Answer all reasons why I cannot read some data that is written with the other schema."
+	"Answer all reasons why I cannot read some data that is written with the other schema. An equal schema has none, because its data is read as it is."
 
+	self = aSchema ifTrue: [ ^ #(  ) ].
 	^ AvroResolver new
 		  resolve: aSchema for: self;
 		  incompatibilities
@@ -410,6 +427,13 @@ AvroSchema >> printOn: aStream [
 		nextPut: $)
 ]
 
+{ #category : 'resolving' }
+AvroSchema >> promote: aValue [
+	"Answer a value of a smaller type as one of mine."
+
+	^ aValue
+]
+
 { #category : 'writing' }
 AvroSchema >> rankOf: aValue in: anEncoder [
 	"Say how well the value fits me, for the choice of a branch: 4 when it is what I read, down to 1 when it is converted with a loss, and 0 when it does not fit. Only the outside of a value with parts is looked at."
@@ -478,6 +502,13 @@ AvroSchema >> skipIn: aDecoder [
 	self subclassResponsibility
 ]
 
+{ #category : 'messages' }
+AvroSchema >> startFrame: aMessage with: aDecoder [
+	"Make the decoder ready for the value in a message that has the header of a schema registry."
+
+	aDecoder on: aMessage from: 6 to: aMessage size
+]
+
 { #category : 'accessing' }
 AvroSchema >> typeName [
 	"The name of my type in the specification, such as 'int' or 'record'."
@@ -503,6 +534,13 @@ AvroSchema >> withLogicalType: aLogicalType [
 				  self copy
 					  logicalType: aLogicalType;
 					  yourself ]
+]
+
+{ #category : 'messages' }
+AvroSchema >> withoutFrameLength: aByteArray [
+	"Answer the bytes of a value of mine as a frame has them. Only bytes are different there."
+
+	^ aByteArray
 ]
 
 { #category : 'accessing' }

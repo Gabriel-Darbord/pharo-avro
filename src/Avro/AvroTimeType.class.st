@@ -37,6 +37,12 @@ AvroTimeType >> accepts: aValue [
 	^ aValue isKindOf: Time
 ]
 
+{ #category : 'testing' }
+AvroTimeType >> hasSameUnitAs: aLogicalType [
+
+	^ (super hasSameUnitAs: aLogicalType) and: [ unit = aLogicalType unit ]
+]
+
 { #category : 'converting' }
 AvroTimeType >> plainValueFor: aValue in: anEncoder [
 
@@ -49,6 +55,13 @@ AvroTimeType >> plainValueFor: aValue in: anEncoder [
 AvroTimeType >> setUnit: anInteger [
 
 	unit := anInteger
+]
+
+{ #category : 'accessing' }
+AvroTimeType >> unit [
+	"The nanoseconds of one step."
+
+	^ unit
 ]
 
 { #category : 'converting' }

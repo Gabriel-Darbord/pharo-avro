@@ -90,18 +90,22 @@ AvroBigDecimalType >> conflictWithDecimal [
 
 { #category : 'converting' }
 AvroBigDecimalType >> plainValueFor: aValue in: anEncoder [
+	"I refuse a number that is too long for the reader too."
 
-	| fraction scale parts |
+	| fraction scale bytes |
 	aValue isFloat ifTrue: [ ^ anEncoder fail: aValue isNot: 'a decimal, because it is not exact: a ScaledDecimal is' ].
 	aValue isNumber ifFalse: [ ^ aValue ].
 	fraction := aValue asFraction.
 	scale := self scaleOf: aValue.
 	(scale <= self class maximumScale and: [ (fraction * (10 raisedTo: scale)) isInteger ]) ifFalse: [
 		^ anEncoder fail: aValue isNot: 'a decimal with at most 1000 digits after the point' ].
-	parts := AvroEncoder new.
-	parts writeBytes: (self class bytesFor: fraction * (10 raisedTo: scale)).
-	parts writeLong: scale.
-	^ parts contents
+	bytes := self class bytesFor: fraction * (10 raisedTo: scale).
+	bytes size > AvroDecimalType maximumSize ifTrue: [
+		^ anEncoder fail: aValue isNot: ('a decimal of at most {1} bytes' format: { AvroDecimalType maximumSize }) ].
+	^ AvroEncoder new
+		  writeBytes: bytes;
+		  writeLong: scale;
+		  contents
 ]
 
 { #category : 'private' }

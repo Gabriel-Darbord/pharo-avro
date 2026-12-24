@@ -8,7 +8,9 @@ decoder := AvroDecoder on: #[ 2 4 6 ].
 Array streamContents: [ :out | [ decoder atEnd ] whileFalse: [ out nextPut: (decoder decode: schema) ] ]
 ```
 
-The bytes may come from a stranger, so I trust none of them. A length is compared with the bytes that are left before anything is made for it. Some values take no byte at all, such as null or a record without fields, and an array can claim any number of them: I read maximumFreeValues of them for each value that I am asked for, and no more. That is a million at first.
+The bytes may come from a stranger, so I trust none of them. A length is compared with the bytes that are left before anything is made for it. Some values take no byte at all, such as null or a record without fields, and an array can claim any number of them: I read maximumFreeValues of them for each value that I am asked for, and no more. That is a million at first. The fields of a record count too, when it has more of them than bytes.
+
+A block of an array or a map can say how many bytes it has. When I read its items, they have to end there. When I skip it, I go to its end and do not look at the items.
 
 keepsBranches says that I answer an AvroBranch for a union, which tells in which branch the value was.
 "
@@ -19,7 +21,8 @@ Class {
 		'limit',
 		'freeValues',
 		'keepsBranches',
-		'maximumFreeValues'
+		'maximumFreeValues',
+		'blockEnd'
 	],
 	#category : 'Avro-Binary',
 	#package : 'Avro',
@@ -40,10 +43,25 @@ AvroDecoder >> atEnd [
 	^ position > limit
 ]
 
+{ #category : 'blocks' }
+AvroDecoder >> blockEnd [
+	"The position behind the block whose count I read last, or 0 when the block does not give its size."
+
+	^ blockEnd
+]
+
 { #category : 'decoding' }
 AvroDecoder >> checkAtEnd [
 
 	self atEnd ifFalse: [ self fail: ('{1} bytes are left after the value' format: { self remaining }) ]
+]
+
+{ #category : 'blocks' }
+AvroDecoder >> checkBlockEnd: aPosition [
+	"A program that skips the block goes to this position. One that reads its items has to come to the same place."
+
+	(aPosition = 0 or: [ aPosition = position ]) ifFalse: [
+		self fail: 'a block of an array or a map does not end where its size says' ]
 ]
 
 { #category : 'blocks' }
@@ -125,7 +143,7 @@ AvroDecoder >> maximumFreeValues [
 
 { #category : 'accessing' }
 AvroDecoder >> maximumFreeValues: anInteger [
-	"How many values that take no byte can be in one value."
+	"How many values that take no byte can be in one value. The fields of a record count too, when it has more of them than bytes."
 
 	maximumFreeValues := anInteger
 ]
@@ -143,7 +161,8 @@ AvroDecoder >> on: aByteArray from: start to: end [
 	position := start.
 	limit := end.
 	depth := 0.
-	freeValues := 0
+	freeValues := 0.
+	blockEnd := 0
 ]
 
 { #category : 'accessing' }
@@ -157,12 +176,6 @@ AvroDecoder >> position [
 AvroDecoder >> position: anInteger [
 
 	position := anInteger
-]
-
-{ #category : 'blocks' }
-AvroDecoder >> readBlockSize [
-
-	^ self readSizeOf: 'a block of an array or a map'
 ]
 
 { #category : 'reading' }
@@ -184,15 +197,16 @@ AvroDecoder >> readBytes [
 
 { #category : 'blocks' }
 AvroDecoder >> readCountOfItemsOf: aMinimumSize [
-	"Answer the number of items in the next block of an array or a map, and 0 at its end."
+	"Answer the number of items in the next block of an array or a map, and 0 at its end. Ask me for its blockEnd before you read the items."
 
 	| count |
+	blockEnd := 0.
 	count := self readLong.
-	count = 0 ifTrue: [ ^ 0 ].
 	count < 0 ifTrue: [
 			count := count negated.
-			self readBlockSize ].
-	self checkCount: count of: aMinimumSize.
+			blockEnd := self readEndOfBlockOf: count items: aMinimumSize.
+			^ count ].
+	count > 0 ifTrue: [ self checkCount: count of: aMinimumSize ].
 	^ count
 ]
 
@@ -221,6 +235,20 @@ AvroDecoder >> readDouble [
 	value := bytes float64AtOffset: position - 1.
 	position := position + 8.
 	^ value
+]
+
+{ #category : 'blocks' }
+AvroDecoder >> readEndOfBlockOf: aCount items: aMinimumSize [
+	"Answer the position behind a block that gives its size."
+
+	| size |
+	size := self readSizeOf: 'a block of an array or a map'.
+	(aCount * aMinimumSize > size or: [ aMinimumSize = 0 and: [ size > 0 ] ]) ifTrue: [
+			^ self fail: ('a block of {1} items cannot have {2} bytes' format: {
+						   aCount.
+						   size }) ].
+	aMinimumSize = 0 ifTrue: [ self countFreeValues: aCount ].
+	^ position + size
 ]
 
 { #category : 'reading' }
@@ -370,12 +398,10 @@ AvroDecoder >> skipBlocksOf: aMinimumSize with: aBlock [
 	"Go over an array or a map. A block that gives its size is skipped as a whole, any other item by item."
 
 	| count |
-	[ (count := self readLong) = 0 ] whileFalse: [
-			count < 0
-				ifTrue: [ self skipSizedBlockOf: count negated items: aMinimumSize ]
-				ifFalse: [
-						self checkCount: count of: aMinimumSize.
-						count timesRepeat: aBlock ] ]
+	[ (count := self readCountOfItemsOf: aMinimumSize) = 0 ] whileFalse: [
+			blockEnd = 0
+				ifTrue: [ count timesRepeat: aBlock ]
+				ifFalse: [ position := blockEnd ] ]
 ]
 
 { #category : 'blocks' }
@@ -383,17 +409,4 @@ AvroDecoder >> skipBytes: aSize [
 
 	position + aSize - 1 > limit ifTrue: [ ^ self failShort: 'a value' ].
 	position := position + aSize
-]
-
-{ #category : 'blocks' }
-AvroDecoder >> skipSizedBlockOf: aCount items: aMinimumSize [
-
-	| size |
-	size := self readBlockSize.
-	(aCount * aMinimumSize > size or: [ aMinimumSize = 0 and: [ size > 0 ] ]) ifTrue: [
-			^ self fail: ('a block of {1} items cannot have {2} bytes' format: {
-						   aCount.
-						   size }) ].
-	aMinimumSize = 0 ifTrue: [ self countFreeValues: aCount ].
-	position := position + size
 ]

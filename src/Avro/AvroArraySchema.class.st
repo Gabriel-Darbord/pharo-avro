@@ -34,6 +34,15 @@ AvroArraySchema >> children [
 	^ { items }
 ]
 
+{ #category : 'private' }
+AvroArraySchema >> grow: anArray for: aSize [
+	"Answer a copy with room for more elements. It is at most twice as large. It grows by a quarter at least, because the elements can come in many small blocks."
+
+	| size |
+	size := anArray size.
+	^ anArray grownBy: ((aSize - size max: size // 4) min: size)
+]
+
 { #category : 'accessing' }
 AvroArraySchema >> items [
 	"The type of my elements."
@@ -83,28 +92,30 @@ AvroArraySchema >> printPlace: anIndex on: aStream [
 
 { #category : 'reading' }
 AvroArraySchema >> readFrom: aDecoder with: aBlock [
-	"The block answers the next element. Most arrays are written in one block, which is then the result."
+	"The block answers the next element. Arrays inside each other can all claim the same bytes, so I make room for a few elements first, and for more when those are there."
 
-	| result count itemSize |
+	| result size count itemSize |
 	itemSize := items minimumSize.
 	count := aDecoder readCountOfItemsOf: itemSize.
 	count = 0 ifTrue: [ ^ #(  ) ].
 	aDecoder enter: self.
-	result := Array new: count.
-	1 to: count do: [ :index |
-			aDecoder place: index.
-			result at: index put: aBlock value ].
-	count := aDecoder readCountOfItemsOf: itemSize.
-	count > 0 ifTrue: [
-			result := result asOrderedCollection.
-			[
-				count timesRepeat: [
-						aDecoder place: result size + 1.
-						result addLast: aBlock value ].
-				(count := aDecoder readCountOfItemsOf: itemSize) > 0 ] whileTrue.
-			result := result asArray ].
+	result := Array new: (count min: 64).
+	size := 0.
+	[ count > 0 ] whileTrue: [
+			| end first |
+			end := aDecoder blockEnd.
+			first := size + 1.
+			size := size + count.
+			first to: size do: [ :index |
+					index > result size ifTrue: [ result := self grow: result for: size ].
+					aDecoder place: index.
+					result at: index put: aBlock value ].
+			aDecoder checkBlockEnd: end.
+			count := aDecoder readCountOfItemsOf: itemSize ].
 	aDecoder leave.
-	^ result
+	^ size = result size
+		  ifTrue: [ result ]
+		  ifFalse: [ result first: size ]
 ]
 
 { #category : 'reading' }

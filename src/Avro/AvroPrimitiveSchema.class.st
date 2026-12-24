@@ -26,6 +26,14 @@ AvroPrimitiveSchema >> matches: aWriterSchema [
 ]
 
 { #category : 'resolving' }
+AvroPrimitiveSchema >> promotedTo: aReaderSchema [
+
+	^ AvroPromotedSchema new
+		  setWriter: self reader: aReaderSchema;
+		  yourself
+]
+
+{ #category : 'resolving' }
 AvroPrimitiveSchema >> resolve: aWriterSchema with: aResolver [
 
 	^ aResolver resolvePrimitive: aWriterSchema for: self
@@ -33,7 +41,7 @@ AvroPrimitiveSchema >> resolve: aWriterSchema with: aResolver [
 
 { #category : 'resolving' }
 AvroPrimitiveSchema >> schemaToReadAs: aReaderSchema [
-	"Answer a schema that takes my bytes and answers a value for the reader, whose type matches mine. Most types have the same bytes as the larger one, which then reads them itself."
+	"Answer a schema that takes my bytes and answers a value for the reader, whose type matches mine. The type of the reader does it when it takes the same bytes as I do, and no others."
 
 	^ aReaderSchema
 ]

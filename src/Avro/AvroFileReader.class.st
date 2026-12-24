@@ -172,14 +172,19 @@ AvroFileReader >> initialize [
 
 { #category : 'positions' }
 AvroFileReader >> isComplete [
-	"Say whether the file ends with its marker, as it does when its writer was closed. I go back to where I was."
+	"Say whether the file has only whole blocks, as it does when its writer was closed. The last bytes alone do not tell: a record can have the marker in it. I read the sizes of all blocks, and I go back to where I was."
 
-	| position end |
+	| position left |
 	position := stream position.
-	stream position: stream size - 16.
-	end := self readBytes: 16 of: 'the file'.
-	stream position: position.
-	^ end = syncMarker
+	left := remaining.
+	^ [
+		  self recordCount.
+		  true ]
+		  on: AvroFileError
+		  do: [
+				  stream position: position.
+				  remaining := left.
+				  false ]
 ]
 
 { #category : 'accessing' }

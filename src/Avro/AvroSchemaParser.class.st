@@ -98,17 +98,17 @@ AvroSchemaParser >> checkAliases [
 
 { #category : 'checking' }
 AvroSchemaParser >> checkDefaults [
-	"A default may be a value of a type that ends after the field, so I check them last."
+	"A default may be a value of a type that ends after the field, so I check them last. A lenient parser accepts a wrong one, and the field remembers why it cannot be used."
 
 	| encoder |
-	isLenient ifTrue: [ ^ self ].
 	encoder := AvroDefaultEncoder new.
 	pendingFields do: [ :each |
-			[ each key encodeDefaultWith: encoder ]
+			[ each key checkDefaultWith: encoder ]
 				on: AvroError
 				do: [ :error |
-						path := each value.
-						self fail: ('the default does not fit the type of the field: {1}' format: { error messageText }) ] ]
+						isLenient ifFalse: [
+								path := each value.
+								self fail: ('the default does not fit the type of the field: {1}' format: { error messageText }) ] ] ]
 ]
 
 { #category : 'parsing - fields' }

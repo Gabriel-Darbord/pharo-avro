@@ -4,7 +4,7 @@ I read messages that hold one value and do not hold its schema: they only name i
 There are two forms, and decode: sees from the first byte which one it has.
 
 - The single object of the specification begins with the fingerprint of the schema: C3 01, the eight bytes of the fingerprint, the value.
-- The frame that schema registries put before the messages of Kafka has the number of the schema in the registry: 00, the number in four bytes with the highest first, the value.
+- The frame that schema registries put before the messages of Kafka has the number of the schema in the registry: 00, the number in four bytes with the highest first, the value. When the schema is bytes and nothing else, the value has no length before it.
 
 ```
 | schema store message |
@@ -59,36 +59,34 @@ AvroSchemaStore >> at: anInteger put: aSchema [
 AvroSchemaStore >> decode: aMessage [
 	"Answer the value of a message, with the schema that it was written with."
 
-	| schema |
-	schema := self schemaOf: aMessage.
-	^ self decode: aMessage with: AvroDecoder new as: schema
+	^ self decode: aMessage with: AvroDecoder new as: nil
 ]
 
 { #category : 'reading' }
 AvroSchemaStore >> decode: aMessage as: aSchema [
 	"Answer the value of a message as one of the schema."
 
-	^ self decode: aMessage with: AvroDecoder new as: (self readerOf: (self schemaOf: aMessage) for: aSchema)
+	^ self decode: aMessage with: AvroDecoder new as: aSchema
 ]
 
 { #category : 'reading' }
 AvroSchemaStore >> decode: aMessage mapper: aMapper [
 	"Answer the value of a message as an object of the classes that the AvroMapper has."
 
-	^ self decode: aMessage with: aMapper decoder as: (self readerOf: (self schemaOf: aMessage) for: aMapper schema)
+	^ self decode: aMessage with: aMapper decoder as: aMapper schema
 ]
 
 { #category : 'private' }
-AvroSchemaStore >> decode: aMessage with: aDecoder as: aSchema [
+AvroSchemaStore >> decode: aMessage with: aDecoder as: aSchemaOrNil [
+	"Without a schema of the reader, the value is one of the schema of the message."
 
-	| value |
-	aDecoder
-		on: aMessage
-		from: (aMessage first = 0
-				 ifTrue: [ 6 ]
-				 ifFalse: [ 11 ])
-		to: aMessage size.
-	value := aDecoder decode: aSchema.
+	| writer reader value |
+	writer := self schemaOf: aMessage.
+	reader := aSchemaOrNil ifNil: [ writer ] ifNotNil: [ self readerOf: writer for: aSchemaOrNil ].
+	aMessage first = 0
+		ifTrue: [ writer startFrame: aMessage with: aDecoder ]
+		ifFalse: [ aDecoder on: aMessage from: 11 to: aMessage size ].
+	value := aDecoder decode: reader.
 	aDecoder checkAtEnd.
 	^ value
 ]

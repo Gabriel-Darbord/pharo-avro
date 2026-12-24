@@ -17,7 +17,8 @@ Class {
 		'types',
 		'targets',
 		'defaults',
-		'template'
+		'template',
+		'freeFields'
 	],
 	#category : 'Avro-Resolution',
 	#package : 'Avro',
@@ -34,6 +35,16 @@ AvroResolvedRecord >> addDefaultOf: aReaderField [
 	(self isShared: value of: aReaderField)
 		ifTrue: [ template at: index put: value ]
 		ifFalse: [ defaults := defaults copyWith: index ]
+]
+
+{ #category : 'reading' }
+AvroResolvedRecord >> freeFields [
+	"How many fields have no byte of their own. Those that only the reader has count when the writer has no byte at all: an array can claim any number of such records."
+
+	^ freeFields ifNil: [
+			  freeFields := writerSchema minimumSize = 0
+				                ifTrue: [ writerSchema freeFields max: template size ]
+				                ifFalse: [ writerSchema freeFields ] ]
 ]
 
 { #category : 'private' }
@@ -64,7 +75,7 @@ AvroResolvedRecord >> readPlainFrom: aDecoder [
 	| values |
 	incompatibilities ifNotNil: [ ^ self failIn: aDecoder ].
 	aDecoder enter: self.
-	writerSchema minimumSize = 0 ifTrue: [ aDecoder countFreeValues: 1 ].
+	aDecoder countFreeValues: self freeFields.
 	values := template copy.
 	1 to: types size do: [ :index |
 			| target |

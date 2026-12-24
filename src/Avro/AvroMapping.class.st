@@ -32,6 +32,22 @@ Class {
 }
 
 { #category : 'private' }
+AvroMapping >> accessorsIn: aDictionary with: aBlock [
+	"Answer the accessor of each field: what I was told, or the message with the selector that the block finds. Two fields with one message would lose a value."
+
+	| owners |
+	owners := Dictionary new.
+	aDictionary keysAndValuesDo: [ :field :accessor | owners at: accessor put: field ].
+	^ schema fields collect: [ :each |
+			  aDictionary at: each name ifAbsent: [
+					  | selector |
+					  selector := aBlock value: each name.
+					  (owners at: selector ifAbsentPut: [ each name ]) = each name
+						  ifTrue: [ self messageOrVariable: selector ]
+						  ifFalse: [ self failFor: each name because: ('has only the message {1} for two fields' format: { selector printString }) ] ] ]
+]
+
+{ #category : 'private' }
 AvroMapping >> asSetter: aSelectorOrBlock [
 	"A Symbol understands value:value: only from Pharo 14 on."
 
@@ -72,11 +88,17 @@ AvroMapping >> failFor: aFieldName because: aReason [
 
 { #category : 'private' }
 AvroMapping >> getterFor: aFieldName [
+	"Answer the selector that reads the field, or the name of its variable."
 
-	(self namesFor: aFieldName) do: [ :name |
-			(self understands: name asSymbol) ifTrue: [ ^ name asSymbol ].
-			mappedClass slotNamed: name asSymbol ifFound: [ :slot | ^ [ :object | slot read: object ] ] ifNone: [ ] ].
-	^ self failFor: aFieldName because: 'has no message and no variable to read it'
+	^ (self namesFor: aFieldName)
+		  detect: [ :each | (self understands: each) or: [ self hasVariable: each ] ]
+		  ifNone: [ self failFor: aFieldName because: 'has no message and no variable to read it' ]
+]
+
+{ #category : 'private' }
+AvroMapping >> hasVariable: aSymbol [
+
+	^ mappedClass slotNamed: aSymbol ifFound: [ :slot | true ] ifNone: [ false ]
 ]
 
 { #category : 'initialization' }
@@ -94,18 +116,31 @@ AvroMapping >> mappedClass [
 ]
 
 { #category : 'private' }
-AvroMapping >> namesFor: aFieldName [
-	"The names that a field can have in a class: its own, the same in camel case, and those that a class made from the schema can have."
+AvroMapping >> messageOrVariable: aSelector [
+	"Answer the selector when the class has the message, and else a block that reads or writes the variable with this name."
 
-	| camelCase |
+	| slot |
+	(self understands: aSelector) ifTrue: [ ^ aSelector ].
+	slot := mappedClass slotNamed: (aSelector copyWithout: $:) asSymbol.
+	^ aSelector isKeyword
+		  ifTrue: [ [ :object :value | slot write: value to: object ] ]
+		  ifFalse: [ [ :object | slot read: object ] ]
+]
+
+{ #category : 'private' }
+AvroMapping >> namesFor: aFieldName [
+	"The names that a field can have in a class: its own, those that a class made from the schema can have, and its own in camel case. The name of another field belongs to that one."
+
+	| camelCase names |
 	camelCase := String streamContents: [ :stream |
 			             (aFieldName substrings: '_') withIndexDo: [ :part :index |
 					             stream nextPutAll: (index = 1
 							              ifTrue: [ part ]
 							              ifFalse: [ part capitalized ]) ] ].
-	^ {
-		  aFieldName.
-		  camelCase } , (AvroClassMaker accessorsFor: aFieldName) reject: [ :each | each isEmpty ]
+	names := { aFieldName } , (AvroClassMaker accessorsFor: aFieldName) , { camelCase }.
+	^ names
+		  reject: [ :each | each isEmpty or: [ each ~= aFieldName and: [ (schema fieldNamed: each) isNotNil ] ] ]
+		  thenCollect: [ :each | each asSymbol ]
 ]
 
 { #category : 'converting' }
@@ -122,16 +157,14 @@ AvroMapping >> objectWith: anArray [
 { #category : 'private' }
 AvroMapping >> orderedGetters [
 
-	^ orderedGetters ifNil: [
-		  orderedGetters := schema fields collect: [ :each | getters at: each name ifAbsent: [ self getterFor: each name ] ] ]
+	^ orderedGetters ifNil: [ orderedGetters := self accessorsIn: getters with: [ :name | self getterFor: name ] ]
 ]
 
 { #category : 'private' }
 AvroMapping >> orderedSetters [
 
 	^ orderedSetters ifNil: [
-		  orderedSetters := schema fields collect: [ :each |
-			                    self asSetter: (setters at: each name ifAbsent: [ self setterFor: each name ]) ] ]
+		  orderedSetters := (self accessorsIn: setters with: [ :name | self setterFor: name ]) collect: [ :each | self asSetter: each ] ]
 ]
 
 { #category : 'testing' }
@@ -161,11 +194,11 @@ AvroMapping >> setClass: aClass schema: aRecordSchema [
 
 { #category : 'private' }
 AvroMapping >> setterFor: aFieldName [
+	"Answer the selector that writes the field. When there is only a variable, it is its name with a colon."
 
-	(self namesFor: aFieldName) do: [ :name |
-			(self understands: name asSymbol asMutator) ifTrue: [ ^ name asSymbol asMutator ].
-			mappedClass slotNamed: name asSymbol ifFound: [ :slot | ^ [ :object :value | slot write: value to: object ] ] ifNone: [ ] ].
-	^ self failFor: aFieldName because: 'has no message and no variable to write it'
+	^ ((self namesFor: aFieldName)
+		   detect: [ :each | (self understands: each asMutator) or: [ self hasVariable: each ] ]
+		   ifNone: [ self failFor: aFieldName because: 'has no message and no variable to write it' ]) asMutator
 ]
 
 { #category : 'private' }

@@ -43,6 +43,12 @@ AvroFloatSchema >> plainRankOf: aValue in: anEncoder [
 					  ifFalse: [ 0 ] ]
 ]
 
+{ #category : 'resolving' }
+AvroFloatSchema >> promote: anInteger [
+
+	^ anInteger asFloat
+]
+
 { #category : 'reading' }
 AvroFloatSchema >> readPlainFrom: aDecoder [
 
@@ -72,7 +78,11 @@ AvroFloatSchema >> writeJson: aJsonValue on: anEncoder [
 
 { #category : 'writing' }
 AvroFloatSchema >> writePlain: aValue on: anEncoder [
+	"The encoder refuses a Float that is too large. A larger number of another class has no Float at all."
 
+	| float |
 	aValue isNumber ifFalse: [ ^ anEncoder fail: aValue isNot: 'a number' ].
-	anEncoder writeFloat: aValue asFloat
+	float := aValue asFloat.
+	(float isInfinite and: [ aValue isFloat not ]) ifTrue: [ ^ anEncoder fail: aValue isNot: 'a number of 32 bits' ].
+	anEncoder writeFloat: float
 ]

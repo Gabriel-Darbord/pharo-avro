@@ -53,6 +53,12 @@ AvroBytesSchema >> plainRankOf: aValue in: anEncoder [
 		  ifFalse: [ 0 ]
 ]
 
+{ #category : 'resolving' }
+AvroBytesSchema >> promote: aString [
+
+	^ aString utf8Encoded
+]
+
 { #category : 'reading' }
 AvroBytesSchema >> readJsonFrom: aDecoder [
 
@@ -69,6 +75,22 @@ AvroBytesSchema >> readPlainFrom: aDecoder [
 AvroBytesSchema >> skipIn: aDecoder [
 
 	aDecoder skipBytes: (aDecoder readSizeOf: 'the bytes')
+]
+
+{ #category : 'messages' }
+AvroBytesSchema >> startFrame: aMessage with: aDecoder [
+	"All that comes after the header is the value."
+
+	aDecoder on: (AvroEncoder new
+			 writeBytes: (aMessage allButFirst: 5);
+			 contents)
+]
+
+{ #category : 'messages' }
+AvroBytesSchema >> withoutFrameLength: aByteArray [
+	"Schema registries leave out the length when the value of a message is bytes and nothing else."
+
+	^ (AvroDecoder on: aByteArray) readBytes
 ]
 
 { #category : 'writing' }

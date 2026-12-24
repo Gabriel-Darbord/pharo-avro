@@ -222,6 +222,27 @@ AvroResolutionTest >> testOnlyReads [
 	self assert: reader printString equals: 'an AvroPromotedSchema(double)'
 ]
 
+{ #category : 'tests - types' }
+AvroResolutionTest >> testPromotedValuesFitTheWriter [
+	"The type of the reader has more values than the one of the writer. The bytes still have to be a value of the writer."
+
+	#( #( '"int"' '"long"' #[ 128 128 128 128 16 ] ) #( '"int"' '"long"' #[ 128 128 128 128 128 0 ] )
+	   #( '"int"' '"double"' #[ 128 128 128 128 16 ] ) #( '"string"' '"bytes"' #[ 2 255 ] ) ) do: [ :each |
+			self
+				should: [ (AvroSchema fromString: each second) decode: each third writtenWith: (AvroSchema fromString: each first) ]
+				raise: AvroDecodeError ].
+	self assert: (self read: -16r80000000 from: '"int"' with: '"long"') equals: -16r80000000.
+	self assert: (self read: (String with: (Character value: 233)) from: '"string"' with: '"bytes"') equals: #[ 195 169 ].
+	self assert: (self read: 1000 from: '"int"' with: '{"type":"long","logicalType":"timestamp-millis"}') equals: (DateAndTime
+			 year: 1970
+			 month: 1
+			 day: 1
+			 hour: 0
+			 minute: 0
+			 second: 1
+			 offset: 0 hours)
+]
+
 { #category : 'tests - records' }
 AvroResolutionTest >> testRecordThatContainsItself [
 
@@ -290,12 +311,17 @@ AvroResolutionTest >> testUnionOfTheWriter [
 
 { #category : 'tests - unions' }
 AvroResolutionTest >> testUnionWithSameShortNames [
-	"Without a look at the namespaces, the second record would be read as the first one."
+	"The specification compares names without their namespace, and takes the first type that matches. Data of the same schema is not compared at all, and each value keeps its type."
 
-	| union value |
+	| union reader writer value |
 	union := '[{"type":"record","name":"a.R","fields":[{"name":"x","type":"int"}]},{"type":"record","name":"b.R","fields":[{"name":"y","type":"int"}]}]'.
 	value := self read: { ('y' -> 1) } asDictionary from: union with: union.
-	self assert: value schema fullName equals: 'b.R'
+	self assert: value schema fullName equals: 'b.R'.
+	self assertEmpty: (self reasonsWhy: union cannotRead: union).
+	writer := '{"type":"record","name":"b.R","fields":[{"name":"x","type":"int"}]}'.
+	reader := '[{"type":"record","name":"a.R","fields":[{"name":"x","type":"int"}]},' , writer , ']'.
+	value := self read: { ('x' -> 1) } asDictionary from: writer with: reader.
+	self assert: value schema fullName equals: 'a.R'
 ]
 
 { #category : 'tests - unions' }

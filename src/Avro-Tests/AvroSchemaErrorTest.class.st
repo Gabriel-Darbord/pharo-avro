@@ -50,7 +50,8 @@ AvroSchemaErrorTest >> testDefaults [
 
 	#( #( '"int"' '"1"' ) #( '"int"' '2147483648' ) #( '"string"' 'null' ) #( '"bytes"' '"\u0100"' ) #( '["null","int"]'
 	      '"x"' ) #( '{"type":"array","items":"int"}' '[1,"2"]' ) #( '{"type":"fixed","name":"F","size":2}'
-	      '"x"' ) #( '{"type":"enum","name":"E","symbols":["X"]}' '"Y"' ) ) do: [ :each |
+	      '"x"' ) #( '{"type":"enum","name":"E","symbols":["X"]}' '"Y"' ) #( '{"type":"string","logicalType":"uuid"}'
+	      '"bad"' ) #( '{"type":"int","logicalType":"time-millis"}' '-1' ) ) do: [ :each |
 			| text |
 			text := '{"type":"record","name":"A","fields":[{"name":"a","type":TYPE,"default":VALUE}]}'
 				        copyReplaceAll: 'TYPE'
@@ -64,6 +65,26 @@ AvroSchemaErrorTest >> testDefaults [
 						self assert: (error reason beginsWith: 'the default does not fit the type of the field') ] ]
 ]
 
+{ #category : 'tests - limits' }
+AvroSchemaErrorTest >> testDefaultsOfAllFieldsHaveOneLimit [
+	"Each of 600 fields repeats a text of 32000 characters that the schema has only once."
+
+	| text |
+	text := String streamContents: [ :stream |
+			        stream
+				        nextPutAll:
+					        '{"type":"record","name":"A","fields":[{"name":"b","type":{"type":"record","name":"B","fields":[{"name":"s","type":"string","default":"';
+				        nextPutAll: (String new: 32000 withAll: $a);
+				        nextPutAll: '"}]}}'.
+			        1 to: 600 do: [ :index | stream nextPutAll: (',\{"name":"b{1}","type":"B","default":\{\}\}' format: { index }) ].
+			        stream nextPutAll: ']}' ].
+	self
+		should: [ AvroSchema fromString: text ]
+		raise: AvroSchemaError
+		whoseDescriptionIncludes: '16 megabytes'
+		description: 'the error does not name the limit'
+]
+
 { #category : 'tests - lenient' }
 AvroSchemaErrorTest >> testLenientParserAcceptsWhatOldFilesHave [
 
@@ -74,6 +95,24 @@ AvroSchemaErrorTest >> testLenientParserAcceptsWhatOldFilesHave [
 			          '{"type":"record","name":"my-record","fields":[{"name":"a b","type":{"type":{"type":"int"}},"default":"none"}]}'.
 	self assert: schema fullName equals: 'my-record'.
 	self assert: (schema decode: #[ 2 ]) asDictionary equals: (OrderedDictionary with: 'a b' -> 1)
+]
+
+{ #category : 'tests - lenient' }
+AvroSchemaErrorTest >> testLenientParserRemembersWrongDefaults [
+	"The schema reads its own data. It cannot read data without the field, and says so."
+
+	| schema empty reasons |
+	schema := AvroSchemaParser new
+		          beLenient;
+		          parseString:
+			          '{"type":"record","name":"R","fields":[{"name":"id","type":{"type":"string","logicalType":"uuid"},"default":"bad"}]}'.
+	empty := AvroSchema fromString: '{"type":"record","name":"R","fields":[]}'.
+	self assert: (schema canRead: schema).
+	self deny: (schema canRead: empty).
+	reasons := schema incompatibilitiesWith: empty.
+	self assert: (reasons collect: [ :each | each kind ]) equals: #( missingDefault ).
+	self assert: (reasons first reason includesSubstring: 'bad').
+	self should: [ schema newRecord ] raise: AvroError
 ]
 
 { #category : 'tests' }

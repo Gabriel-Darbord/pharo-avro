@@ -16,7 +16,8 @@ Class {
 		'fields',
 		'indexes',
 		'isError',
-		'minimumSize'
+		'minimumSize',
+		'freeFields'
 	],
 	#category : 'Avro-Schemas',
 	#package : 'Avro',
@@ -61,6 +62,18 @@ AvroRecordSchema >> fields: anArray [
 	fields := anArray.
 	indexes := Dictionary new: anArray size.
 	anArray withIndexDo: [ :each :index | indexes at: each name put: index ]
+]
+
+{ #category : 'reading' }
+AvroRecordSchema >> freeFields [
+	"How many of my fields have no byte of their own. A record without bytes counts as one at least, because an array can claim any number of them."
+
+	^ freeFields ifNil: [
+			  | size |
+			  size := self minimumSize.
+			  freeFields := fields size - size max: (size = 0
+					                 ifTrue: [ 1 ]
+					                 ifFalse: [ 0 ]) ]
 ]
 
 { #category : 'testing' }
@@ -154,7 +167,7 @@ AvroRecordSchema >> readJsonFrom: aDecoder [
 
 	| json |
 	aDecoder enter: self.
-	self minimumSize = 0 ifTrue: [ aDecoder countFreeValues: 1 ].
+	aDecoder countFreeValues: self freeFields.
 	json := OrderedDictionary new: fields size.
 	fields withIndexDo: [ :each :index |
 			aDecoder place: index.
@@ -168,7 +181,7 @@ AvroRecordSchema >> readPlainFrom: aDecoder [
 
 	| values |
 	aDecoder enter: self.
-	self minimumSize = 0 ifTrue: [ aDecoder countFreeValues: 1 ].
+	aDecoder countFreeValues: self freeFields.
 	values := Array new: fields size.
 	1 to: values size do: [ :index |
 			aDecoder place: index.
@@ -187,7 +200,7 @@ AvroRecordSchema >> resolve: aWriterSchema with: aResolver [
 AvroRecordSchema >> skipIn: aDecoder [
 
 	aDecoder enter: self.
-	self minimumSize = 0 ifTrue: [ aDecoder countFreeValues: 1 ].
+	aDecoder countFreeValues: self freeFields.
 	fields withIndexDo: [ :each :index |
 			aDecoder place: index.
 			each type skipIn: aDecoder ].

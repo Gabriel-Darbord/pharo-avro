@@ -46,6 +46,12 @@ AvroDoubleSchema >> plainRankOf: aValue in: anEncoder [
 					  ifFalse: [ 0 ] ]
 ]
 
+{ #category : 'resolving' }
+AvroDoubleSchema >> promote: anInteger [
+
+	^ anInteger asFloat
+]
+
 { #category : 'reading' }
 AvroDoubleSchema >> readPlainFrom: aDecoder [
 

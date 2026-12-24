@@ -182,6 +182,17 @@ AvroPythonCaseTest >> testSkip [
 ]
 
 { #category : 'tests' }
+AvroPythonCaseTest >> testTestsWithoutACase [
+	"Some tests of the Python package give no case. The list with the reasons has each of them once, and no other."
+
+	| listed |
+	listed := (AvroRepository jsonAt: #( 'python' 'silent.json' )) flatCollect: [ :each |
+			          self denyEmpty: (each at: 'reason').
+			          each at: 'tests' ].
+	self assert: listed sorted equals: ((AvroRepository jsonAt: #( 'python' 'cases.json' )) at: 'silent') sorted
+]
+
+{ #category : 'tests' }
 AvroPythonCaseTest >> testWrite [
 
 	self checkCasesOfKind: 'write'

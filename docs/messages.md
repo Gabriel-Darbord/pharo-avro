@@ -24,6 +24,15 @@ store decode: (schema encodeMessage: user). "=> User(name: 'Ada')"
 store decode: (schema encodeFramed: user id: 42). "=> User(name: 'Ada')"
 ```
 
+When the whole schema is `bytes`, a frame has the bytes alone, without their length. The
+registry of Confluent asks for this. All other values have the same bytes in both forms:
+
+```smalltalk
+bytes := AvroSchema fromString: '"bytes"'.
+bytes encode: #[ 65 66 ]. "=> #[4 65 66]"
+bytes encodeFramed: #[ 65 66 ] id: 42. "=> #[0 0 0 0 42 65 66]"
+```
+
 `decode:as:` gives the values the form of your own schema, whatever schema the message
 has. `decode:mapper:` answers [objects of your classes](objects.md).
 

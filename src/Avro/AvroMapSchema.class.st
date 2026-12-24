@@ -70,11 +70,14 @@ AvroMapSchema >> readFrom: aDecoder into: aClass with: aBlock [
 	result := aClass new.
 	aDecoder enter: self.
 	[ (count := aDecoder readCountOfItemsOf: entrySize) > 0 ] whileTrue: [
+			| end |
+			end := aDecoder blockEnd.
 			count timesRepeat: [
 					| key |
 					key := aDecoder readString.
 					aDecoder place: key.
-					result at: key put: aBlock value ] ].
+					result at: key put: aBlock value ].
+			aDecoder checkBlockEnd: end ].
 	aDecoder leave.
 	^ result
 ]

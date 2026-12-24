@@ -59,8 +59,10 @@ An `AvroRecord` understands `at:`, `at:put:`, `keysAndValuesDo:` and `asDictiona
 ## Unions
 
 A union such as `["null","int"]` has several branches. When you write a value, the
-library looks for the branch that fits it best. When two branches fit equally, the
-first one is taken. Name the branch to choose it yourself:
+library looks for the branch that fits it best: the number 5 is an `int` before it is a
+`long`. When two branches fit equally, the library does not choose, and signals an
+`AvroEncodeError`. Two records with the same fields are an example. Name the branch with
+an `AvroBranch` to choose it yourself:
 
 ```smalltalk
 numbers := AvroSchema fromString: '["int","long"]'.
@@ -100,7 +102,8 @@ price decode: (price encode: 19.99s2). "=> 19.99s2"
 
 - The plain value can be written too: an Integer for a `date`, for example.
 - A decimal that would lose digits is an error. A Float is refused, because it is not
-  exact.
+  exact. A decimal with more than 420 bytes is refused too, when it is written and when
+  it is read.
 - A time that is more precise than its type is cut off.
 - A logical type that is unknown, or that does not fit its type, is ignored, as the
   specification asks. The value is then the plain one.

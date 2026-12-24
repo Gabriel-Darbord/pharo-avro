@@ -75,6 +75,13 @@ AvroLogicalType >> conflictWithDecimal [
 	^ nil
 ]
 
+{ #category : 'testing' }
+AvroLogicalType >> hasSameUnitAs: aLogicalType [
+	"Say whether the other type writes each object as the same plain value."
+
+	^ self class = aLogicalType class
+]
+
 { #category : 'resolving' }
 AvroLogicalType >> logicalTypeForDataOf: aLogicalType [
 	"Answer the logical type that reads what was written with the other one, which may be nil. It is the other one when its values are of the same kind as mine, because the numbers have its unit."

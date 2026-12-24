@@ -1,0 +1,41 @@
+[
+  {
+    "tests": ["test_io.IoValidateTestCase.io_valid"],
+    "reason": "The test asks the function validate of the Python package whether a value fits a schema. This library has no such function: it checks a value when it writes it. The cases of the kind write have the same schemas and values."
+  },
+  {
+    "tests": [
+      "test_io.TestBinaryDecoderAvailableBytes.test_bytes_remaining_restores_position",
+      "test_io.TestBinaryDecoderAvailableBytes.test_bytes_remaining_restores_position_on_error"
+    ],
+    "reason": "The Python decoder moves its stream to the end and back to learn how many bytes are left. The decoder of this library has a ByteArray and knows its size."
+  },
+  {
+    "tests": ["test_io.TestBinaryDecoderAvailableBytes.test_read_non_seekable_falls_back"],
+    "reason": "The stream of the test cannot tell its size. The decoder of this library reads from a ByteArray, never from a stream. AvroRefusalTest>>testLengthOfTwoBillion has bytes with a length that is too large."
+  },
+  {
+    "tests": ["test_io.TestBinaryDecoderAvailableBytes.test_read_within_stream_still_reads"],
+    "reason": "The test reads two megabytes, and data of more than 100000 bytes is not written down as a case. AvroBinaryTest>>testBytesOfTwoMegabytes does the same."
+  },
+  {
+    "tests": ["test_io.TestBinaryDecoderAvailableBytes.test_skip_rejects_negative"],
+    "reason": "The test asks an inner function to go over -1 bytes. Here every length in the data is checked before it is used, and the case of test_skip_bytes_rejects_negative_length has a negative one."
+  },
+  {
+    "tests": [
+      "test_io.TestDatumReaderCollectionSizeLimit.test_collection_limits_env_caps_both",
+      "test_io.TestDatumReaderCollectionSizeLimit.test_invalid_env_override_falls_back_to_default",
+      "test_io.TestDatumReaderCollectionSizeLimit.test_negative_env_override_falls_back_to_default"
+    ],
+    "reason": "The tests read a limit from an environment variable of the Python package. This library has no such variable. Its limit is maximumFreeValues, and AvroRefusalTest>>testLimitOfValuesThatTakeNoByte tests it."
+  },
+  {
+    "tests": ["test_io.TestDatumReaderCollectionSizeLimit.test_skip_block_bytes_rejects_positive_size_for_zero_byte_element"],
+    "reason": "The test calls an inner function with a decoder that is only made for it. AvroRefusalTest>>testBlockOfNullsThatHasBytes has the same block as data."
+  },
+  {
+    "tests": ["test_io.TestDatumReaderCollectionSizeLimit.test_skip_block_bytes_wraps_seek_error"],
+    "reason": "The test has a stream that fails when it is moved. The decoder of this library has no stream."
+  }
+]

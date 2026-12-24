@@ -120,6 +120,23 @@ AvroMapperTest >> testFileWithAnotherSchemaIsRefused [
 ]
 
 { #category : 'tests' }
+AvroMapperTest >> testMadeClassHasAnAccessorForEachField [
+
+	| class object |
+	schema := AvroSchema fromString:
+		          '{"type":"record","name":"Pair","fields":[{"name":"X","type":"int"},{"name":"_x","type":"int"}]}'.
+	mapper := AvroMapper on: schema.
+	class := (mapper makeClassesIn: 'Avro-Tests-Generated' prefix: 'AvroGenerated') first.
+	[
+		object := mapper decode: #[ 2 4 ].
+		self assert: object x equals: 1.
+		self assert: object field_x equals: 2.
+		self assert: (mapper encode: object) equals: #[ 2 4 ] ] ensure: [
+			class removeFromSystem.
+			self packageOrganizer removePackage: 'Avro-Tests-Generated' ]
+]
+
+{ #category : 'tests' }
 AvroMapperTest >> testMakeClasses [
 
 	| classes person copy |
@@ -197,6 +214,31 @@ AvroMapperTest >> testRecordsWithoutMappingStayRecords [
 			('y' -> 4) } asDictionary.
 	person := mapper decode: (mapper encode: ada).
 	self assert: (person address at: 'y') equals: 4
+]
+
+{ #category : 'tests' }
+AvroMapperTest >> testTwoFieldsDoNotShareAnAccessor [
+	"In camel case, both fields have the name of one message. The second value would replace the first one."
+
+	schema := AvroSchema fromString:
+		          '{"type":"record","name":"A","fields":[{"name":"key","type":"int"},{"name":"Key","type":"int"}]}'.
+	mapper := AvroMapper on: schema.
+	mapper mapClass: Association to: 'A'.
+	self
+		should: [ mapper decode: #[ 2 4 ] ]
+		raise: AvroMappingError
+		whoseDescriptionIncludes: 'the field Key'
+		description: 'the error does not name the field'.
+	self should: [ mapper encode: 1 -> 2 ] raise: AvroMappingError.
+	schema := AvroSchema fromString:
+		          '{"type":"record","name":"A","fields":[{"name":"full_name","type":"string"},{"name":"_full_name","type":"string"}]}'.
+	mapper := AvroMapper on: schema.
+	(mapper mapClass: AvroSamplePerson to: 'A') at: '_full_name' get: #fullName set: #fullName:.
+	self
+		should: [ mapper encode: ada ]
+		raise: AvroMappingError
+		whoseDescriptionIncludes: '#fullName for two fields'
+		description: 'the error does not name the message'
 ]
 
 { #category : 'tests' }

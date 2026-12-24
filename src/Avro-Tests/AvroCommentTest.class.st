@@ -4,10 +4,21 @@ I run the examples in the comments of the classes.
 Class {
 	#name : 'AvroCommentTest',
 	#superclass : 'TestCase',
+	#instVars : [
+		'classesBefore',
+		'packageBefore'
+	],
 	#category : 'Avro-Tests-Documentation',
 	#package : 'Avro-Tests',
 	#tag : 'Documentation'
 }
+
+{ #category : 'helpers' }
+AvroCommentTest >> examplePackage [
+	"The example of AvroClassMaker makes a class in this package. Answer nil when it is not there."
+
+	^ self packageOrganizer packageNamed: 'Example-Records' ifAbsent: [ nil ]
+]
 
 { #category : 'helpers' }
 AvroCommentTest >> examplesOf: aClass [
@@ -18,10 +29,20 @@ AvroCommentTest >> examplesOf: aClass [
 ]
 
 { #category : 'running' }
-AvroCommentTest >> tearDown [
-	"The example of AvroClassMaker makes this package."
+AvroCommentTest >> setUp [
 
-	(self packageOrganizer packageNamed: 'Example-Records' ifAbsent: [ nil ]) ifNotNil: [ :package | package removeFromSystem ].
+	super setUp.
+	packageBefore := self examplePackage.
+	classesBefore := packageBefore ifNil: [ #(  ) ] ifNotNil: [ :package | package definedClasses asArray ]
+]
+
+{ #category : 'running' }
+AvroCommentTest >> tearDown [
+	"Remove what the examples made, and nothing that was there before."
+
+	self examplePackage ifNotNil: [ :package |
+			package definedClasses asArray reject: [ :each | classesBefore includes: each ] thenDo: [ :each | each removeFromSystem ].
+			packageBefore ifNil: [ package removeFromSystem ] ].
 	super tearDown
 ]
 
