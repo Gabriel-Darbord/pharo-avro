@@ -20,6 +20,10 @@
     "reason": "The data has an index of an enum that its own schema does not have. Such data is damaged, and this library gives an error. The Python package takes the default of the enum; the specification has the default only for a symbol that the reader does not know."
   },
   {
+    "numbers": [611, 613, 629],
+    "reason": "The Python package reads a text with the logical type uuid as a text, exactly as it is written. This library answers a UUID, also when the text has no hyphens."
+  },
+  {
     "numbers": [685, 686, 688, 689],
     "reason": "An int is read as a float or a double. The Python package answers the int, because 219 and 219.0 are equal there. This library answers a Float."
   },

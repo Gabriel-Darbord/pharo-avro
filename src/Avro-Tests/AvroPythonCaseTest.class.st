@@ -181,6 +181,12 @@ AvroPythonCaseTest >> testSkip [
 	self checkCasesOfKind: 'skip'
 ]
 
+{ #category : 'tests' }
+AvroPythonCaseTest >> testWrite [
+
+	self checkCasesOfKind: 'write'
+]
+
 { #category : 'kinds' }
 AvroPythonCaseTest >> write: aCase [
 
