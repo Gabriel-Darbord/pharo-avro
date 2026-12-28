@@ -28,6 +28,19 @@ AvroCommentTest >> examplesOf: aClass [
 	^ (2 to: parts size - 1 by: 2) collect: [ :index | parts at: index ]
 ]
 
+{ #category : 'helpers' }
+AvroCommentTest >> packageNames [
+
+	^ #( 'Avro' 'Avro-Inspector' )
+]
+
+{ #category : 'helpers' }
+AvroCommentTest >> scriptFor: anExample [
+	"Answer what to evaluate."
+
+	^ anExample
+]
+
 { #category : 'running' }
 AvroCommentTest >> setUp [
 
@@ -49,13 +62,13 @@ AvroCommentTest >> tearDown [
 { #category : 'tests' }
 AvroCommentTest >> testEachClassHasExamplesThatRun [
 
-	#( 'Avro' 'Avro-Inspector' ) do: [ :name |
+	self packageNames do: [ :name |
 			(self packageOrganizer packageNamed: name) definedClasses do: [ :class |
 					| examples |
 					examples := self examplesOf: class.
 					self assert: examples isNotEmpty description: class name , ' has no example'.
 					examples do: [ :each |
-							[ class compiler evaluate: each ]
+							[ class compiler evaluate: (self scriptFor: each) ]
 								on: Error
 								do: [ :error |
 										self fail: ('the example of {1}: {2}' format: {

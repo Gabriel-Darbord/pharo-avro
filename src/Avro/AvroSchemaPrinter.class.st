@@ -139,6 +139,13 @@ AvroSchemaPrinter >> jsonOfUnion: aSchema [
 	^ aSchema branches collect: [ :each | self jsonOf: each ]
 ]
 
+{ #category : 'accessing' }
+AvroSchemaPrinter >> knowTypesOf: aSchema [
+	"Print the types that are in this schema only by their names, as if I had printed it before."
+
+	aSchema allSchemasDo: [ :each | each isNamed ifTrue: [ names add: each fullName ] ]
+]
+
 { #category : 'private' }
 AvroSchemaPrinter >> referenceTo: aSchema [
 	"A name without a namespace is looked up in the namespace around it first, so it needs a dot when another type there has the same name."

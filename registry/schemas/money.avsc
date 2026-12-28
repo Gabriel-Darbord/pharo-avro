@@ -1,0 +1,7 @@
+{
+  "type": "record", "name": "Money", "namespace": "shop",
+  "fields": [
+    {"name": "amount", "type": {"type": "bytes", "logicalType": "decimal", "precision": 9, "scale": 2}},
+    {"name": "currency", "type": {"type": "enum", "name": "Currency", "symbols": ["EUR", "JPY"]}}
+  ]
+}

@@ -54,25 +54,17 @@ first. [Schemas that change](schema-changes.md) says what is possible.
 | `null` | Not packed. |
 | `deflate` | Written in Pharo, nothing to install. |
 | `zstandard` | Load the group `Zstandard`. It loads [pharo-zstd](https://github.com/Gabriel-Darbord/pharo-zstd), which calls the C library `libzstd`. This library has to be on the computer. |
-| `snappy`, `bzip2`, `xz` | Refused with an `AvroMissingCodecError`. No library for them is known that works in Pharo 13 or later. |
+| `snappy`, `bzip2`, `xz` | Load the group `Compression`. It loads [pharo-compression](https://github.com/Gabriel-Darbord/pharo-compression), which is written in Pharo. |
 
 ```smalltalk
 Metacello new
 	baseline: 'Avro';
 	repository: 'github://Gabriel-Darbord/pharo-avro:main/src';
-	load: 'Zstandard'.
+	load: #( 'Zstandard' 'Compression' ).
 ```
 
-Another program can write a file with `snappy` again with `deflate`. In Python, after
-`pip install "fastavro[codecs]"`:
-
-```python
-import fastavro
-
-with open("old.avro", "rb") as old, open("new.avro", "wb") as new:
-    reader = fastavro.reader(old)
-    fastavro.writer(new, reader.writer_schema, reader, codec="deflate")
-```
+A codec that is not there is refused with an `AvroMissingCodecError`. Its text names the
+group to load. The schema and the number of records of such a file can still be read.
 
 A package can bring one more codec: a subclass of `AvroCodec` that says its `codecName`
 is found by its name. `AvroZstandardCodec` is an example.

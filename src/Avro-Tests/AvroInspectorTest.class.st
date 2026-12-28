@@ -32,9 +32,9 @@ AvroInspectorTest >> testMissingCodec [
 	"The schema and the metadata can be shown all the same."
 
 	| preview |
-	preview := self previewOf: #( 'avro-1.12.2' 'weather-snappy.avro' ).
+	preview := AvroFilePreview on: AvroRepository fileWithUnknownCodec.
 	self assertEmpty: preview records.
-	self assert: (preview problem includesSubstring: 'snappy').
+	self assert: (preview problem includesSubstring: 'nobody').
 	self assert: preview schema fieldNames size equals: 3
 ]
 

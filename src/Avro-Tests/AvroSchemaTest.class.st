@@ -213,6 +213,23 @@ AvroSchemaTest >> testRecord [
 	self assert: (schema fieldNamed: 'y') isNil
 ]
 
+{ #category : 'tests - types' }
+AvroSchemaTest >> testSameDefinitionInAnotherText [
+	"The type of the first text stays the only one. It contains itself, and so does its second definition."
+
+	| parser node pair |
+	parser := AvroSchemaParser new
+		          acceptSameDefinitions;
+		          yourself.
+	parser parseString:
+		'{"type":"array","items":{"type":"record","name":"x.Node","aliases":["Old"],"fields":[{"name":"next","type":["null","Node"],"default":null},{"name":"price","type":{"type":"bytes","logicalType":"decimal","precision":4,"scale":2}},{"name":"id","type":{"type":"fixed","name":"Id","size":4}}]}}'.
+	node := parser typeNamed: 'x.Node'.
+	pair := parser parseString:
+		        '{"type":"record","name":"Pair","namespace":"x","fields":[{"name":"a","type":"Node"},{"name":"b","type":{"type":"record","name":"Node","doc":"A list","aliases":["Old"],"fields":[{"name":"next","aliases":["tail"],"type":["null","x.Node"],"default":null},{"name":"price","doc":"In euros","type":{"scale":2,"type":"bytes","precision":4,"logicalType":"decimal"}},{"name":"id","type":{"type":"fixed","name":"Id","size":4}}]}},{"name":"c","type":"Node"}]}'.
+	pair fields do: [ :each | self assert: each type identicalTo: node ].
+	self assert: (parser typeNamed: 'x.Node') identicalTo: node
+]
+
 { #category : 'tests - names' }
 AvroSchemaTest >> testSameNameInTwoNamespaces [
 

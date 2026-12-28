@@ -26,11 +26,19 @@ AvroDocumentationTest >> examplesIn: aFileReference [
 ]
 
 { #category : 'helpers' }
+AvroDocumentationTest >> minimumNumberOfResults [
+	"Fewer would say that I do not find the examples."
+
+	^ 21
+]
+
+{ #category : 'helpers' }
 AvroDocumentationTest >> pages [
+	"The examples of one page need a schema registry: the tests of the group Registry run them."
 
 	| directory |
 	directory := AvroRepository directory.
-	^ (directory / 'docs') files asArray copyWith: directory / 'README.md'
+	^ ((directory / 'docs') files reject: [ :each | each basename = 'registry.md' ]) asArray copyWith: directory / 'README.md'
 ]
 
 { #category : 'helpers' }
@@ -83,7 +91,7 @@ AvroDocumentationTest >> testEachPageHasExamplesThatRun [
 			(self resultsIn: page) do: [ :each |
 					count := count + 1.
 					self assert: each value equals: each key ] ].
-	self assert: count > 20
+	self assert: count >= self minimumNumberOfResults
 ]
 
 { #category : 'helpers' }

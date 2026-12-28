@@ -32,13 +32,13 @@ AvroCodec class >> hintFor: aString [
 { #category : 'accessing' }
 AvroCodec class >> hints [
 
-	| none |
-	none := 'no library for it is known that works in Pharo 13 or later, so the file has to be written again with the codec "deflate"'.
+	| compression |
+	compression := 'load the group "Compression" of BaselineOfAvro, which is written in Pharo'.
 	^ Dictionary new
 		  at: 'zstandard' put: 'load the group "Zstandard" of BaselineOfAvro, which needs the C library libzstd';
-		  at: 'snappy' put: none;
-		  at: 'bzip2' put: none;
-		  at: 'xz' put: none;
+		  at: 'snappy' put: compression;
+		  at: 'bzip2' put: compression;
+		  at: 'xz' put: compression;
 		  yourself
 ]
 

@@ -73,6 +73,18 @@ AvroRepository class >> fileAt: aPath [
 ]
 
 { #category : 'accessing' }
+AvroRepository class >> fileWithUnknownCodec [
+	"A file in memory whose codec nobody has: its header names the codec 'nobody', which has as many letters as 'snappy'."
+
+	| file |
+	file := FileSystem memory / 'unknown-codec.avro'.
+	file binaryWriteStreamDo: [ :stream |
+			stream nextPutAll:
+				((self dataAt: #( 'avro-1.12.2' 'weather-snappy.avro' )) asString copyReplaceAll: 'snappy' with: 'nobody') asByteArray ].
+	^ file
+]
+
+{ #category : 'accessing' }
 AvroRepository class >> jsonAt: aPath [
 
 	^ AvroJsonReader parse: (self textAt: aPath)
