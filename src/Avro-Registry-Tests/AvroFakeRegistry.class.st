@@ -1,7 +1,7 @@
 "
 I am a schema registry inside the image, for tests that need no network. I listen on a free port of this machine, and know the requests that AvroSchemaRegistry sends.
 
-I remember the requests, so a test can count them. With handler: a test says itself what I answer: a ZnResponse, or bytes that need not be HTTP. A nil gives the request to me.
+I remember the requests, so a test can count them. With handler: a test says itself what I answer: a ZnResponse, or an Array with the bytes to send, which need not be HTTP. A nil gives the request to me.
 
 ```
 | fake |

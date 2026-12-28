@@ -1,8 +1,8 @@
 "
-I am signalled when a file is packed with a codec that is not there. My text says what to load, or that nothing exists for Pharo.
+I am signalled when a file is packed with a codec that is not there. My text says which group of BaselineOfAvro to load, or that the specification does not have the codec.
 
 ```
-[ AvroCodec named: 'xz' ] on: AvroMissingCodecError do: [ :error | error messageText ]
+[ AvroCodec named: 'lz4' ] on: AvroMissingCodecError do: [ :error | error messageText ]
 ```
 "
 Class {

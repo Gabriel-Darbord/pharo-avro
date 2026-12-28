@@ -9,6 +9,7 @@
 | `Avro-Zstandard` | `Zstandard` | the codec `zstandard`, which needs `libzstd` |
 | `Avro-Tests` | `Tests` | the unit tests |
 | `Avro-Zstandard-Tests` | `Zstandard-Tests` | the tests of the codec `zstandard` |
+| `Avro-Compression-Tests` | `Compression-Tests` | the tests of the codecs `snappy`, `bzip2` and `xz` |
 | `Avro-Comparison` | `Comparison` | the comparison with Python, and the benchmark |
 
 A good place to start reading is the class comment of `AvroSchema`. The tags of the package
@@ -34,6 +35,7 @@ that loads a project. A result in a comment such as `"=> 42"` is compared.
 | --- | --- |
 | `AVRO_DAMAGED_FILES` | the number of damaged files that the tests read; run 50000 after a change of a reader |
 | `AVRO_COMPARISON` | the directory of [the comparison with Python](comparison.md); without it, this test is skipped |
+| `AVRO_FILES` | the directory of [the files that Python packed](comparison.md#packed-files); without it, this test is skipped |
 
 `python/test_schemas.py` tests the script that makes random schemas. It needs only Python.
 

@@ -3,13 +3,13 @@ SmalltalkCISpec {
 		SCIMetacelloLoadSpec {
 			#baseline : 'Avro',
 			#directory : 'src',
-			#load : [ 'Comparison', 'Zstandard-Tests' ],
+			#load : [ 'Comparison', 'Zstandard-Tests', 'Compression-Tests' ],
 			#onConflict : #useIncoming,
 			#onUpgrade : #useIncoming,
 			#platforms : [ #pharo ]
 		}
 	],
 	#testing : {
-		#packages : [ 'Avro-Comparison', 'Avro-Zstandard-Tests' ]
+		#packages : [ 'Avro-Comparison', 'Avro-Zstandard-Tests', 'Avro-Compression-Tests' ]
 	}
 }

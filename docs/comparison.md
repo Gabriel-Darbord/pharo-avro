@@ -10,6 +10,7 @@ library is checked against data and programs of others.
 | the shared data of Apache Avro | canonical forms and fingerprints, files, schemas, a message, inputs that must be refused | in the unit tests, from `data/` |
 | the tests of the Python package `avro` | each call in its tests for schemas, for data and for compatibility | in the unit tests, from `data/python/cases.json` |
 | the Python packages `avro` and `fastavro` | random schemas with random values, and random pairs of schemas | `python/random_comparison.py` |
+| the Python package `fastavro` | files that are packed with `snappy`, `bzip2` and `xz` | `python/exchange_files.py` |
 
 Cases of the Python tests that differ on purpose are in `data/python/exceptions.json`, each
 with its reason. The test also fails when such a case begins to agree, so that the list
@@ -45,6 +46,23 @@ The script compares:
 
 It counts the results, and ends with an error when Pharo differs from a package without a
 known reason.
+
+## Packed files
+
+Another script writes files with `fastavro` in the codecs `snappy`, `bzip2` and `xz`. Pharo
+reads them, and writes the same records with the same codec. Then `fastavro` reads the
+files of Pharo.
+
+```bash
+venv/bin/python python/exchange_files.py make /tmp/avro-files
+```
+
+Start Pharo with the variable `AVRO_FILES=/tmp/avro-files`, load the group
+`Compression-Tests`, and run the tests of the package `Avro-Compression-Tests`. Then:
+
+```bash
+venv/bin/python python/exchange_files.py check /tmp/avro-files
+```
 
 ## Where the packages differ
 

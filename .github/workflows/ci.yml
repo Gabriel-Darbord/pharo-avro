@@ -40,8 +40,9 @@ jobs:
         timeout-minutes: 15
 
   # Random schemas and values, written and read by Pharo and by two Python
-  # packages. The codec zstandard is tested here too, because it needs a C
-  # library, and the tests above show that the rest needs none.
+  # packages, and files that Python packed. The optional codecs are tested here
+  # too, because they need other libraries, and the tests above show that the
+  # rest needs none.
   comparison:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -53,6 +54,7 @@ jobs:
     name: Comparison on ${{ matrix.smalltalk }}
     env:
       AVRO_COMPARISON: ${{ github.workspace }}/avro-comparison
+      AVRO_FILES: ${{ github.workspace }}/avro-files
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -62,6 +64,7 @@ jobs:
       - run: python python/test_schemas.py
       - run: python python/random_comparison.py make "$AVRO_COMPARISON" --count 20000 --seed 1
         timeout-minutes: 15
+      - run: python python/exchange_files.py make "$AVRO_FILES"
       - run: sudo apt-get update && sudo apt-get install --yes libzstd-dev
       - uses: hpi-swa/setup-smalltalkCI@bd371622e26479466c994aa017a562df71b26957 # 1.6.4
         with:
@@ -73,6 +76,7 @@ jobs:
         timeout-minutes: 30
       - run: python python/random_comparison.py check "$AVRO_COMPARISON"
         timeout-minutes: 15
+      - run: python python/exchange_files.py check "$AVRO_FILES"
 
   # The one check to require: it passes when every job above passed, or was
   # skipped because the change touches nothing it checks. A skipped matrix job

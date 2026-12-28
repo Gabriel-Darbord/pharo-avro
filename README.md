@@ -56,8 +56,8 @@ Inspect a schema or an `.avro` file to see its fields and its records.
 
 - Reads and writes every type of Avro 1.12, with all its logical types: dates,
   times, decimals, UUIDs.
-- Reads and writes files of any size, one block at a time. The codecs are `null`,
-  `deflate` and, in a package of its own, `zstandard`.
+- Reads and writes files of any size, one block at a time. The codecs are `null` and
+  `deflate`. Optional groups add `zstandard`, `snappy`, `bzip2` and `xz`.
 - Reads data that was written with another version of the schema, and says why two
   schemas do not fit.
 - Reads and writes objects of your own classes, or makes the classes for a schema.
@@ -73,8 +73,6 @@ Inspect a schema or an `.avro` file to see its fields and its records.
 - It does not know protocols, calls between programs (RPC), and the schema language
   IDL.
 - It does not compare values by the sort order of Avro.
-- It does not read the codecs `snappy`, `bzip2` and `xz`: no library for them is
-  known that works in Pharo 13 or later. The error says so.
 
 Avro is not the best format for everything.
 [When to use it](docs/when-to-use.md) compares it with JSON, CSV and Parquet.

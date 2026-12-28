@@ -8,6 +8,8 @@
 - Read and write files with the codecs `null` and `deflate`, one block at a time. Add
   records to a file, and read a part of a file.
 - Read and write files with the codec `zstandard`, in a package of its own.
+- Read and write files with the codecs `snappy`, `bzip2` and `xz`. The group `Compression`
+  loads them from pharo-compression.
 - Read data that was written with another schema, and say why two schemas do not fit.
 - Read and write the logical types of Avro 1.12 as dates, times, decimals, UUIDs and
   durations.

@@ -210,6 +210,14 @@ AvroFileTest >> testGoToBlockAfter [
 			self assert: previous equals: 0 ]
 ]
 
+{ #category : 'tests - reading' }
+AvroFileTest >> testHintsOfCodecs [
+	"The text for each codec of the specification names the group that has it."
+
+	self assert: ((AvroCodec hintFor: 'zstandard') includesSubstring: '"Zstandard"').
+	#( 'snappy' 'bzip2' 'xz' ) do: [ :each | self assert: ((AvroCodec hintFor: each) includesSubstring: '"Compression"') ]
+]
+
 { #category : 'tests - damaged files' }
 AvroFileTest >> testHugeSizes [
 	"A length of two billion in a small file is refused without taking the memory."
@@ -308,6 +316,18 @@ AvroFileTest >> testPartsOfFile [
 					self assert: records asArray equals: (1 to: 100) asArray ] ]
 ]
 
+{ #category : 'tests - reading' }
+AvroFileTest >> testReadUnknownCodec [
+	"The schema and the number of records can be read all the same."
+
+	AvroRepository fileWithUnknownCodec avroReadDo: [ :reader |
+			self assert: reader schema fullName equals: 'test.Weather'.
+			self assert: reader recordCount equals: 5.
+			self should: [ reader next ] raise: AvroMissingCodecError withExceptionDo: [ :error |
+					self assert: error codecName equals: 'nobody'.
+					self assert: (error messageText includesSubstring: 'the specification does not have it') ] ]
+]
+
 { #category : 'tests - positions' }
 AvroFileTest >> testRecordCount [
 
@@ -356,18 +376,6 @@ AvroFileTest >> testWeather [
 AvroFileTest >> testWeatherDeflate [
 
 	self assert: (self recordsOf: #( 'avro-main' 'weather-deflate.avro' )) equals: self weather asArray
-]
-
-{ #category : 'tests - shared files' }
-AvroFileTest >> testWeatherSnappy [
-	"The schema and the number of records can be read all the same."
-
-	(AvroRepository fileAt: #( 'avro-1.12.2' 'weather-snappy.avro' )) avroReadDo: [ :reader |
-			self assert: reader schema fullName equals: 'test.Weather'.
-			self assert: reader recordCount equals: 5.
-			self should: [ reader next ] raise: AvroMissingCodecError withExceptionDo: [ :error |
-					self assert: error codecName equals: 'snappy'.
-					self assert: (error messageText includesSubstring: 'deflate') ] ]
 ]
 
 { #category : 'tests - shared files' }
