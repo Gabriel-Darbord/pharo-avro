@@ -17,9 +17,11 @@ store decode: message.
 store decode: (schema encodeFramed: 'Ada' id: 42)
 ```
 
-I do not ask a registry myself. Say with ifAbsent: how to get a schema that I do not have: the block has the fingerprint or the number, and answers the schema or nil. I keep what it answers.
+I do not ask a registry myself: AvroSchemaRegistry does, in the group Registry. Say with ifAbsent: how else to get a schema that I do not have: the block has the fingerprint or the number, and answers the schema or nil. I keep what it answers.
 
 With decode:as: and decode:mapper: the values become those of your own schema or class, whatever schema the message has.
+
+Many processes can use me at the same time. The block of ifAbsent: can then be evaluated by more than one of them.
 "
 Class {
 	#name : 'AvroSchemaStore',
@@ -27,7 +29,8 @@ Class {
 	#instVars : [
 		'schemas',
 		'readers',
-		'absentBlock'
+		'absentBlock',
+		'mutex'
 	],
 	#category : 'Avro-Messages',
 	#package : 'Avro',
@@ -45,14 +48,14 @@ AvroSchemaStore class >> marker [
 AvroSchemaStore >> add: aSchema [
 	"Keep a schema under its fingerprint."
 
-	^ schemas at: aSchema fingerprintBytes put: aSchema
+	^ self at: aSchema fingerprintBytes put: aSchema
 ]
 
 { #category : 'adding' }
 AvroSchemaStore >> at: anInteger put: aSchema [
 	"Keep a schema under the number that a registry gave to it."
 
-	^ schemas at: anInteger put: aSchema
+	^ mutex critical: [ schemas at: anInteger put: aSchema ]
 ]
 
 { #category : 'reading' }
@@ -108,6 +111,7 @@ AvroSchemaStore >> ifAbsent: aBlock [
 AvroSchemaStore >> initialize [
 
 	super initialize.
+	mutex := Mutex new.
 	schemas := Dictionary new.
 	readers := IdentityDictionary new.
 	absentBlock := [ :key | nil ]
@@ -128,24 +132,27 @@ AvroSchemaStore >> keyOf: aMessage [
 
 { #category : 'private' }
 AvroSchemaStore >> readerOf: aWriterSchema for: aReaderSchema [
-	"To compare two schemas takes longer than to read a message, so I do it once."
+	"To compare two schemas takes longer than to read a message, so I do it once. The others do not wait for it."
 
-	^ (readers at: aReaderSchema ifAbsentPut: [ IdentityDictionary new ])
-		  at: aWriterSchema
-		  ifAbsentPut: [ aReaderSchema readerOf: aWriterSchema ]
+	| known |
+	known := mutex critical: [ readers at: aReaderSchema ifAbsentPut: [ IdentityDictionary new ] ].
+	^ (mutex critical: [ known at: aWriterSchema ifAbsent: [ nil ] ]) ifNil: [
+			  | reader |
+			  reader := aReaderSchema readerOf: aWriterSchema.
+			  mutex critical: [ known at: aWriterSchema put: reader ] ]
 ]
 
 { #category : 'accessing' }
 AvroSchemaStore >> schemaAt: aKey [
 	"Answer the schema with a fingerprint, as eight bytes, or with a number."
 
-	^ schemas at: aKey ifAbsent: [
+	^ (mutex critical: [ schemas at: aKey ifAbsent: [ nil ] ]) ifNil: [
 			  (absentBlock value: aKey)
 				  ifNil: [
 						  AvroUnknownSchemaError new
 							  key: aKey;
 							  signal: (self textForUnknown: aKey) ]
-				  ifNotNil: [ :schema | schemas at: aKey put: schema ] ]
+				  ifNotNil: [ :schema | self at: aKey put: schema ] ]
 ]
 
 { #category : 'accessing' }

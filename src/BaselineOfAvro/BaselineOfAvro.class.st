@@ -4,8 +4,10 @@ I say which packages Avro has, and what they need.
 - Core: reading and writing Avro. It needs nothing but Pharo.
 - Inspector: Core, and what the inspector shows of schemas and files.
 - Zstandard: Core, and the codec zstandard. It loads LibZstd, which calls the C library libzstd.
+- Registry: Core, and the client of a schema registry. It loads HTTP2, which calls OpenSSL for connections with TLS.
 - Tests: the tests, which read their data in the clone.
 - Zstandard-Tests: the tests of the codec zstandard.
+- Registry-Tests: the tests of the client of a registry. They need no registry.
 - Comparison: what compares Avro with two Python packages. Its test is skipped without their files.
 
 Without a group, I load Inspector.
@@ -43,8 +45,10 @@ BaselineOfAvro >> groups: spec [
 		group: 'Core' with: #( 'Avro' );
 		group: 'Inspector' with: #( 'Core' 'Avro-Inspector' );
 		group: 'Zstandard' with: #( 'Core' 'Avro-Zstandard' );
+		group: 'Registry' with: #( 'Core' 'Avro-Registry' );
 		group: 'Tests' with: #( 'Inspector' 'Avro-Tests' );
 		group: 'Zstandard-Tests' with: #( 'Zstandard' 'Avro-Zstandard-Tests' );
+		group: 'Registry-Tests' with: #( 'Registry' 'Tests' 'Avro-Registry-Tests' );
 		group: 'Comparison' with: #( 'Tests' 'Avro-Comparison' );
 		group: 'default' with: #( 'Inspector' )
 ]
@@ -56,15 +60,22 @@ BaselineOfAvro >> packages: spec [
 		package: 'Avro';
 		package: 'Avro-Inspector' with: [ spec requires: #( 'Avro' ) ];
 		package: 'Avro-Zstandard' with: [ spec requires: #( 'Avro' 'LibZstd' ) ];
+		package: 'Avro-Registry' with: [ spec requires: #( 'Avro' 'HTTP2' ) ];
 		package: 'Avro-Tests' with: [ spec requires: #( 'Avro' 'Avro-Inspector' ) ];
 		package: 'Avro-Zstandard-Tests' with: [ spec requires: #( 'Avro-Zstandard' 'Avro-Tests' ) ];
+		package: 'Avro-Registry-Tests' with: [ spec requires: #( 'Avro-Registry' 'Avro-Tests' ) ];
 		package: 'Avro-Comparison' with: [ spec requires: #( 'Avro-Tests' ) ]
 ]
 
 { #category : 'baselines' }
 BaselineOfAvro >> projects: spec [
+	"The client of a registry needs the TLS of HTTP2."
 
 	spec
 		baseline: 'LibZstd'
-		with: [ spec repository: 'github://Gabriel-Darbord/pharo-zstd:8694275a502cd8f2222bea820dc93183b50d9f9b/src' ]
+		with: [ spec repository: 'github://Gabriel-Darbord/pharo-zstd:8694275a502cd8f2222bea820dc93183b50d9f9b/src' ];
+		baseline: 'HTTP2' with: [
+				spec
+					repository: 'github://Gabriel-Darbord/pharo-http2:363aba731fe6a1ccee571614ea34c09fcf082b09/src';
+					loads: 'HTTP2-TLS' ]
 ]
