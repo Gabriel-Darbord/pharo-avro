@@ -10,6 +10,9 @@
 | `Avro-Tests` | `Tests` | the unit tests |
 | `Avro-Zstandard-Tests` | `Zstandard-Tests` | the tests of the codec `zstandard` |
 | `Avro-Compression-Tests` | `Compression-Tests` | the tests of the codecs `snappy`, `bzip2` and `xz` |
+| `Avro-Registry` | `Registry` | the client of a schema registry |
+| `Avro-Registry-Tests` | `Registry-Tests` | its tests, with a small registry in the image |
+| `Avro-Registry-Checks` | `Registry-Checks` | its checks with real registries, which need Docker |
 | `Avro-Comparison` | `Comparison` | the comparison with Python, and the benchmark |
 
 A good place to start reading is the class comment of `AvroSchema`. The tags of the package
@@ -47,6 +50,7 @@ the Python tests again, get the sources of `avro` 1.12.2 and run
 
 ## Continuous integration
 
-`ci.yml` runs the tests and the comparison on the Pharo versions that are released.
+`ci.yml` runs the tests, the comparison and the checks with real registries on the Pharo
+versions that are released.
 `optional.yml` runs them on the development version of Pharo. That version can break for
 reasons outside of this repository, so a failure there does not stop a merge.

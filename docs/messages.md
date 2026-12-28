@@ -38,28 +38,31 @@ has. `decode:mapper:` answers [objects of your classes](objects.md).
 
 ## With a registry
 
-The library does not talk to a registry. `ifAbsent:` says how to get a schema that the
-store does not have. The block has the number, or the eight bytes of the fingerprint. It
-answers the schema, or `nil`. The store keeps the answer.
+A registry is a server that has the schemas of the messages.
+[Schema registries](registry.md) shows the client for it.
 
-```
-store ifAbsent: [ :id |
-	| answer |
-	answer := ZnClient new get: 'http://localhost:8081/schemas/ids/' , id asString.
-	AvroSchema fromString: ((AvroJsonReader parse: answer) at: 'schema') ].
-```
+A store can also take its schemas from any other place. `ifAbsent:` says how to get a
+schema that the store does not have. The block has the number, or the eight bytes of the
+fingerprint. It answers the schema, or `nil`. The store keeps the answer.
 
-This block works for numbers. It is an example for a registry with the interface of
-Confluent, and it is not a part of the tests.
+```smalltalk
+files := FileSystem memory root.
+files / '7.avsc' writeStreamDo: [ :stream | stream nextPutAll: '"string"' ].
+
+store ifAbsent: [ :key |
+	| file |
+	file := files / (key asString , '.avsc').
+	file exists ifTrue: [ AvroSchema fromString: file contents ] ].
+store decode: #[0 0 0 0 7 6 65 100 97]. "=> 'Ada'"
+```
 
 A schema that nobody knows signals an `AvroUnknownSchemaError`, and `key` says which one
 is missing.
 
 ## With Kafka
 
-`encodeFramed:id:` answers the bytes of the value of a Kafka message. Any client that
-sends and receives bytes can carry them.
-
-[pharo-Kafka](https://github.com/tatut/pharo-Kafka) calls the C library `librdkafka`. What
-it has today is the configuration of a client. It has no message to send or to receive
-data yet, so there is no example with it here.
+The bytes of a message are the value of a Kafka record. Any client that sends and receives
+bytes can carry them.
+[pharo-kafka-client](https://github.com/Gabriel-Darbord/pharo-kafka-client) is one that is
+written in Pharo. [Its page about Avro](https://github.com/Gabriel-Darbord/pharo-kafka-client/blob/main/docs/avro.md)
+shows a producer and a consumer.

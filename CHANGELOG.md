@@ -15,6 +15,9 @@
   durations.
 - Read and write objects of ordinary classes, and make classes for a schema.
 - Read and write single objects with a fingerprint, and the frame of schema registries.
+- Ask a schema registry for the schemas of messages, register schemas there, also with
+  references, and ask whether a new version fits. The group `Registry` has this client.
 - Show schemas, records and files in the inspector.
 - Compare the results with the Python packages `avro` 1.12.2 and `fastavro` 1.14.0 on
-  random schemas.
+  random schemas. Compare the messages with Confluent's client for Python, through two
+  registries.
