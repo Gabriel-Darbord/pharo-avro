@@ -160,6 +160,15 @@ AvroSchemaParser >> checkFullName: aString [
 		end <= aString size ] whileTrue
 ]
 
+{ #category : 'checking' }
+AvroSchemaParser >> checkFullNameIsFree: aFullName [
+
+	(isLenient not and: [ (AvroSchema primitiveNamed: aFullName) isNotNil ]) ifTrue: [
+		self fail: ('"{1}" is the name of a primitive type' format: { aFullName }) ].
+	((names includesKey: aFullName) and: [ (self canDefineAgain: aFullName) not ]) ifTrue: [
+		self fail: ('"{1}" is defined already' format: { aFullName }) ]
+]
+
 { #category : 'parsing - types' }
 AvroSchemaParser >> checkSymbols: anArray [
 
@@ -186,10 +195,7 @@ AvroSchemaParser >> define: aSchema from: aDictionary in: aNamespace [
 	self at: 'name' do: [
 			isLenient ifFalse: [ self checkFullName: name ].
 			aSchema name: (name allButFirst: dot) namespace: namespace.
-			(isLenient not and: [ (AvroSchema primitiveNamed: aSchema fullName) isNotNil ]) ifTrue: [
-				self fail: ('"{1}" is the name of a primitive type' format: { name }) ].
-			((names includesKey: aSchema fullName) and: [ (self canDefineAgain: aSchema fullName) not ]) ifTrue: [
-				self fail: ('"{1}" is defined already' format: { aSchema fullName }) ] ].
+			self checkFullNameIsFree: aSchema fullName ].
 	aSchema doc: (self docOf: aDictionary).
 	aSchema aliases: ((self aliasesOf: aDictionary) collect: [ :each | self fullAlias: each in: namespace ]).
 	(names at: aSchema fullName ifAbsentPut: [ aSchema ]) == aSchema ifTrue: [
