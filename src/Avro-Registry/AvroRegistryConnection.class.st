@@ -33,6 +33,12 @@ AvroRegistryConnection class >> on: aStringOrUrl [
 		  yourself
 ]
 
+{ #category : 'accessing' }
+AvroRegistryConnection >> booleanAt: aKey in: aJsonValue [
+
+	^ self valueAt: aKey in: aJsonValue if: [ :value | #( true false ) includes: value ]
+]
+
 { #category : 'private - answers' }
 AvroRegistryConnection >> bytesOf: aResponse [
 
@@ -185,6 +191,22 @@ AvroRegistryConnection >> jsonOf: aResponse ifNone: aBlock [
 		  do: aBlock
 ]
 
+{ #category : 'accessing' }
+AvroRegistryConnection >> listFrom: aJsonValue [
+	"Answer a whole answer that has to be a list."
+
+	^ aJsonValue isArray
+		  ifTrue: [ aJsonValue ]
+		  ifFalse: [ self failWith: 'gave an answer that is not a list' ]
+]
+
+{ #category : 'accessing' }
+AvroRegistryConnection >> numberAt: aKey in: aJsonValue [
+	"Answer the number of a schema or of a version. The one of a schema has 32 bits in a message."
+
+	^ self valueAt: aKey in: aJsonValue if: [ :value | value isInteger and: [ value between: 0 and: 16rFFFFFFFF ] ]
+]
+
 { #category : 'private - requests' }
 AvroRegistryConnection >> pathOf: aZnUrl [
 	"The parts of the path. Zinc keeps a slash at the end as a character."
@@ -293,6 +315,12 @@ AvroRegistryConnection >> setUrl: aZnUrl [
 	aZnUrl username ifNotNil: [ :user | self user: user password: (aZnUrl password ifNil: [ '' ]) ]
 ]
 
+{ #category : 'accessing' }
+AvroRegistryConnection >> stringAt: aKey in: aJsonValue [
+
+	^ self valueAt: aKey in: aJsonValue if: [ :value | value isString ]
+]
+
 { #category : 'private - errors' }
 AvroRegistryConnection >> textWith: aString [
 
@@ -347,6 +375,18 @@ AvroRegistryConnection >> valueAt: aKey in: aJsonValue [
 
 	aJsonValue isDictionary ifTrue: [ aJsonValue at: aKey ifPresent: [ :value | ^ value ] ].
 	^ self failWith: ('gave an answer without {1}' format: { aKey printString })
+]
+
+{ #category : 'accessing' }
+AvroRegistryConnection >> valueAt: aKey in: aJsonValue if: aBlock [
+	"The same, for a value that has to be of a kind. A wrong one must not get into a message or a cache."
+
+	| value |
+	value := self valueAt: aKey in: aJsonValue.
+	(aBlock value: value) ifTrue: [ ^ value ].
+	^ self failWith: ('gave {1} as {2}' format: {
+				   value printString.
+				   aKey printString })
 ]
 
 { #category : 'private - answers' }

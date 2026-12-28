@@ -216,6 +216,24 @@ AvroRealRegistryTestCase >> testCompatibility [
 ]
 
 { #category : 'tests' }
+AvroRealRegistryTestCase >> testCompatibilityWithAllVersions [
+	"The new version fits the second one and not the first."
+
+	| subject next |
+	subject := self subjectOf: 'value'.
+	#( '[{"name":"n","type":"string"}]' '[]' ) do: [ :fields |
+		subject register: (AvroSchema fromString: ('{"type":"record","name":"R","fields":<1s>}' expandMacrosWith: fields)) ].
+	next := AvroSchema fromString: '{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":0}]}'.
+	self assert: (subject isCompatible: next).
+	subject compatibilityLevel: 'BACKWARD_TRANSITIVE'.
+	self deny: (subject isCompatible: next).
+	self
+		should: [ subject register: next ]
+		raise: AvroRegistryError
+		withExceptionDo: [ :error | self assert: error statusCode equals: 409 ]
+]
+
+{ #category : 'tests' }
 AvroRealRegistryTestCase >> testPharoReadsPython [
 
 	| records own |

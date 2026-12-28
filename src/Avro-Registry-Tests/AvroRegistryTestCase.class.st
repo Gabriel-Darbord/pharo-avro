@@ -27,6 +27,18 @@ AvroRegistryTestCase >> addressSchema [
 ]
 
 { #category : 'helpers' }
+AvroRegistryTestCase >> answerOnce: aJsonValue [
+	"The next request gets this answer, and the ones after it the right one."
+
+	| isFirst |
+	isFirst := true.
+	fake handler: [ :request |
+			isFirst ifTrue: [
+					isFirst := false.
+					fake json: aJsonValue ] ]
+]
+
+{ #category : 'helpers' }
 AvroRegistryTestCase >> error: anErrorClass from: aBlock [
 	"Answer the error, to look at it."
 
@@ -65,6 +77,22 @@ AvroRegistryTestCase >> personSchema [
 	parser parseString: self addressSchema jsonString.
 	^ parser parseString:
 		  '{"type":"record","name":"Person","namespace":"shop","fields":[{"name":"name","type":"string"},{"name":"home","type":"Address"},{"name":"other","type":["null","Address"],"default":null},{"name":"best","type":"Kind"}]}'
+]
+
+{ #category : 'helpers' }
+AvroRegistryTestCase >> placeWith: aPointText [
+	"A schema that has the point in it."
+
+	^ AvroSchema fromString: ('{"type":"record","name":"Place","fields":[{"name":"at","type":<1s>}]}' expandMacrosWith: aPointText)
+]
+
+{ #category : 'helpers' }
+AvroRegistryTestCase >> point: aName and: anotherName [
+	"The order of the fields is the order of their bytes."
+
+	^ '{"type":"record","name":"Point","fields":[{"name":"<1s>","type":"int"},{"name":"<2s>","type":"int"}]}'
+		  expandMacrosWith: aName
+		  with: anotherName
 ]
 
 { #category : 'running' }

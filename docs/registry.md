@@ -72,7 +72,11 @@ one of them asks and the others wait for its answer. So make one `AvroSchemaRegi
 the program, and use it in all its processes.
 
 The latest version can change. `encode:` asks for it once and does not see a newer one.
-`forgetSubjects` makes the registry ask again.
+`forgetSubjects` makes the client ask again.
+
+A version keeps its schema, with one exception: when somebody deletes a subject for ever, a
+new subject with the same name begins with version 1 again. Send `forgetSubjects` then too.
+Without it, the client can read new messages with the old type of a reference.
 
 An error is not kept. The next message that needs the schema makes a new request.
 
@@ -97,6 +101,9 @@ the *compatibility level*. Ask before you register:
 orders compatibilityLevel. "=> 'BACKWARD'"
 orders isCompatible: (AvroSchema fromString: '"int"'). "=> false"
 ```
+
+The registry compares the schema with the versions that the level names. For `BACKWARD` this
+is the latest one, and for `BACKWARD_TRANSITIVE` all of them.
 
 `incompatibilitiesOf:` answers the reasons of the registry. `compatibilityLevel:` changes
 the level of a subject, and the same message to the registry changes it for all the
@@ -124,6 +131,9 @@ registry decode: message. "=> Invoice(customer: Customer(name: 'Ada'))"
 A parser knows the types that it has read before, so the second text can use the name of
 the first. The registry gets a schema that only has this name. A reader gets the other
 schema by itself, also when a reference leads to further ones.
+
+The type in your schema must have the same fields in the same order as the one in the
+registry. If not, you get an `AvroRegistryError`, because others would read wrong values.
 
 `encode:as:` does not know the references of a schema that nobody registered in this
 program: it would register the whole text. Register the schema with its references first,

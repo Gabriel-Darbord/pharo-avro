@@ -127,6 +127,18 @@ AvroRegistryMessageTest >> testSingleObjectOfAnUnknownSchema [
 ]
 
 { #category : 'tests' }
+AvroRegistryMessageTest >> testUselessNumberIsNotKept [
+
+	| subject schema |
+	subject := registry subject: 'price'.
+	schema := AvroSchema fromString: '"int"'.
+	{ nil. '1'. -1. 16r100000000. true } do: [ :each |
+			self answerOnce: { ('id' -> each) } asDictionary.
+			self should: [ subject encode: 4 as: schema ] raise: AvroRegistryError ].
+	self assert: (subject encode: 4 as: schema) equals: #[ 0 0 0 0 1 8 ]
+]
+
+{ #category : 'tests' }
 AvroRegistryMessageTest >> testWithoutRegistration [
 
 	| people schema error |

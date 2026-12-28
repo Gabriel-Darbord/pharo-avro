@@ -84,6 +84,13 @@ AvroRequestCache >> removeAll [
 	mutex critical: [ requests := Dictionary new ]
 ]
 
+{ #category : 'removing' }
+AvroRequestCache >> removeKey: aKey [
+	"Ask this one again, because its answer was of no use."
+
+	mutex critical: [ requests removeKey: aKey ifAbsent: [ ] ]
+]
+
 { #category : 'private' }
 AvroRequestCache >> requestAt: aKey ifNew: aBlock [
 	"Give the block the request when nobody has asked yet, before anybody can see it."

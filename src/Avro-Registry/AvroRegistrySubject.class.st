@@ -34,14 +34,19 @@ AvroRegistrySubject class >> registry: anAvroSchemaRegistry name: aString [
 
 { #category : 'accessing' }
 AvroRegistrySubject >> at: aVersion [
-	"Answer a version, as an AvroRegisteredSchema. A version does not change, so I ask for it once."
+	"Answer a version, as an AvroRegisteredSchema. I ask for it once, until the registry gets forgetSubjects."
 
-	^ registry
-		  requestAt: {
+	^ registry subjectRequests
+		  at: {
 				  #version.
 				  name.
 				  aVersion }
-		  ask: [ self registeredFrom: (registry documentAt: name version: aVersion) ]
+		  ask: [
+				  [ self registeredFrom: (registry documentAt: name version: aVersion) ]
+					  on: Error
+					  do: [ :error |
+							  registry forgetDocumentAt: name version: aVersion.
+							  error pass ] ]
 ]
 
 { #category : 'private' }
@@ -50,11 +55,33 @@ AvroRegistrySubject >> bodyFor: aSchema references: references [
 
 	| printer body |
 	printer := AvroSchemaPrinter new.
-	references do: [ :each | printer knowTypesOf: (self schemaOf: each) ].
+	references do: [ :each |
+			| used |
+			used := self schemaOf: each.
+			self checkTypesOf: aSchema with: used from: each.
+			printer knowTypesOf: used ].
 	body := OrderedDictionary new.
 	body at: 'schema' put: (AvroJsonWriter print: (printer jsonOf: aSchema)).
 	references ifNotEmpty: [ body at: 'references' put: (references collect: [ :each | each asReference asJson ] as: Array) ].
 	^ body
+]
+
+{ #category : 'private' }
+AvroRegistrySubject >> checkTypesOf: aSchema with: aRegisteredSchema from: aReference [
+	"Only the name of a type of the reference is sent, and I write messages with the type in the schema. When they differ, others read wrong values."
+
+	| types |
+	types := Dictionary new.
+	aRegisteredSchema allSchemasDo: [ :each | each isNamed ifTrue: [ types at: each fullName put: each ] ].
+	aSchema allSchemasDo: [ :each |
+			each isNamed ifTrue: [
+					types at: each fullName ifPresent: [ :type |
+							((each hasSameCanonicalFormAs: type) and: [ each hasSameLogicalTypesAs: type ]) ifFalse: [
+									^ AvroRegistryError signal:
+										  ('the type {1} in the schema is not the one that the subject {2} has in version {3}' format: {
+												   each fullName.
+												   aReference asReference subject.
+												   aReference asReference version }) ] ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -62,7 +89,7 @@ AvroRegistrySubject >> compatibilityLevel [
 	"Answer my own level, or the one of the registry when I have none."
 
 	^ self ifMissing: [ registry compatibilityLevel ] do: [
-			  self connection valueAt: 'compatibilityLevel' in: (self connection
+			  self connection stringAt: 'compatibilityLevel' in: (self connection
 					   get: {
 							   'config'.
 							   name }
@@ -76,6 +103,23 @@ AvroRegistrySubject >> compatibilityLevel: aString [
 	self connection put: { ('compatibility' -> aString) } asDictionary to: {
 			'config'.
 			name }
+]
+
+{ #category : 'private' }
+AvroRegistrySubject >> compatibilityOf: aDictionary [
+	"With the versions that my level names, which can be all of them. Karapace does not have this request: its 404 has no reason of its own. There, the request for the latest version looks at all that the level names. In Confluent's registry that one looks only at the latest."
+
+	| path |
+	path := {
+		        'compatibility'.
+		        'subjects'.
+		        name.
+		        'versions' }.
+	^ [ self connection post: aDictionary to: path query: '?verbose=true' ]
+		  on: AvroRegistryError
+		  do: [ :error |
+				  (error statusCode = 404 and: [ #( nil 404 ) includes: error errorCode ]) ifFalse: [ error pass ].
+				  self connection post: aDictionary to: (path copyWith: 'latest') query: '?verbose=true' ]
 ]
 
 { #category : 'private' }
@@ -124,8 +168,8 @@ AvroRegistrySubject >> find: aSchema references: references [
 					          name }.
 			  self
 				  remember: aSchema
-				  version: (self connection valueAt: 'version' in: json)
-				  id: (self connection valueAt: 'id' in: json)
+				  version: (self connection numberAt: 'version' in: json)
+				  id: (self connection numberAt: 'id' in: json)
 				  references: references ]
 ]
 
@@ -142,7 +186,7 @@ AvroRegistrySubject >> ifMissing: missingBlock do: aBlock [
 
 { #category : 'comparing schemas' }
 AvroRegistrySubject >> incompatibilitiesOf: aSchema [
-	"Answer why the registry would refuse the schema after my latest version, as the texts of the registry. There are none when it would accept it."
+	"Answer why the registry would refuse the schema as my next version, as the texts of the registry. There are none when it would accept it."
 
 	^ self incompatibilitiesOf: aSchema references: #(  )
 ]
@@ -154,24 +198,18 @@ AvroRegistrySubject >> incompatibilitiesOf: aSchema references: references [
 	| body |
 	body := self bodyFor: aSchema references: references.
 	^ self ifMissing: [ #(  ) ] do: [
-			  | json |
-			  json := self connection
-				          post: body
-				          to: {
-						          'compatibility'.
-						          'subjects'.
-						          name.
-						          'versions'.
-						          'latest' }
-				          query: '?verbose=true'.
-			  (self connection valueAt: 'is_compatible' in: json)
+			  | json reasons |
+			  json := self compatibilityOf: body.
+			  (self connection booleanAt: 'is_compatible' in: json)
 				  ifTrue: [ #(  ) ]
-				  ifFalse: [ (json at: 'messages' ifAbsent: [ #(  ) ]) ifEmpty: [ #( 'the registry does not say why' ) ] ] ]
+				  ifFalse: [
+						  reasons := (json at: 'messages' ifAbsent: [ nil ]) ifNil: [ #(  ) ].
+						  (self connection listFrom: reasons) ifEmpty: [ #( 'the registry does not say why' ) ] ] ]
 ]
 
 { #category : 'comparing schemas' }
 AvroRegistrySubject >> isCompatible: aSchema [
-	"Answer whether the registry would accept the schema after my latest version."
+	"Answer whether the registry would accept the schema as my next version."
 
 	^ (self incompatibilitiesOf: aSchema) isEmpty
 ]
@@ -220,17 +258,18 @@ AvroRegistrySubject >> register: aSchema [
 
 { #category : 'registering' }
 AvroRegistrySubject >> register: aSchema references: references [
-	"The same for a schema that uses types of other subjects. Give an AvroRegisteredSchema or an AvroSchemaReference for each of these types: the text that I send then only has their names."
+	"The same for a schema that uses types of other subjects. Give an AvroRegisteredSchema or an AvroSchemaReference for each of these types: the text that I send then only has their names. A type that differs from the one in the registry is an AvroRegistryError."
 
-	| json |
+	| json id |
 	json := self connection post: (self bodyFor: aSchema references: references) to: {
 			        'subjects'.
 			        name.
 			        'versions' }.
+	id := self connection numberAt: 'id' in: json.
 	^ self
 		  remember: aSchema
-		  version: (json at: 'version' ifAbsent: [ nil ])
-		  id: (self connection valueAt: 'id' in: json)
+		  version: (self versionIn: json)
+		  id: id
 		  references: references
 ]
 
@@ -250,10 +289,10 @@ AvroRegistrySubject >> registeredFrom: aDictionary [
 	"The number of the schema is known from now on, so nobody has to ask for it."
 
 	| id |
-	id := self connection valueAt: 'id' in: aDictionary.
+	id := self connection numberAt: 'id' in: aDictionary.
 	^ AvroRegisteredSchema
 		  subject: self
-		  version: (self connection valueAt: 'version' in: aDictionary)
+		  version: (self connection numberAt: 'version' in: aDictionary)
 		  id: id
 		  schema: (registry requestAt: id ask: [ registry schemaFrom: aDictionary ])
 		  references: (registry referencesIn: aDictionary)
@@ -292,12 +331,38 @@ AvroRegistrySubject >> setRegistry: anAvroSchemaRegistry name: aString [
 	name := aString
 ]
 
+{ #category : 'private' }
+AvroRegistrySubject >> versionIn: aDictionary [
+	"Answer the version, or nil when the registry does not say it or says null."
+
+	^ aDictionary
+		  at: 'version'
+		  ifPresent: [ :value | value ifNotNil: [ self connection numberAt: 'version' in: aDictionary ] ]
+		  ifAbsent: [ nil ]
+]
+
+{ #category : 'private' }
+AvroRegistrySubject >> versionOf: aSchema references: references [
+	"Many processes can want it at the same time."
+
+	^ registry subjectRequests
+		  at: {
+				  #versionOf.
+				  name.
+				  aSchema.
+				  references }
+		  ask: [
+				  (self find: aSchema references: references)
+					  ifNil: [ AvroRegistryError signal: ('the subject {1} does not have this schema any more' format: { name }) ]
+					  ifNotNil: [ :registered | registered version ] ]
+]
+
 { #category : 'accessing' }
 AvroRegistrySubject >> versions [
 	"Answer the numbers of my versions."
 
-	^ self connection get: {
-			  'subjects'.
-			  name.
-			  'versions' }
+	^ self connection listFrom: (self connection get: {
+				   'subjects'.
+				   name.
+				   'versions' })
 ]

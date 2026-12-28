@@ -58,7 +58,7 @@ AvroSchemaRegistry >> askSchemaAt: anId [
 AvroSchemaRegistry >> compatibilityLevel [
 	"What a new version has to be compatible with, for the subjects that do not say it themselves. For example BACKWARD: it can read data of the version before it."
 
-	^ connection valueAt: 'compatibilityLevel' in: (connection get: #( 'config' ))
+	^ connection stringAt: 'compatibilityLevel' in: (connection get: #( 'config' ))
 ]
 
 { #category : 'accessing' }
@@ -97,10 +97,10 @@ AvroSchemaRegistry >> decode: aMessage mapper: aMapper [
 
 { #category : 'private' }
 AvroSchemaRegistry >> documentAt: aSubjectName version: aVersion [
-	"Answer the JSON values of a version. A schema can use one that was deleted since, so I ask for those too."
+	"Answer the JSON values of a version. A schema can use one that was deleted since, so I ask for those too. Who finds that they are of no use sends forgetDocumentAt:version:."
 
-	^ self
-		  requestAt: {
+	^ subjectRequests
+		  at: {
 				  aSubjectName.
 				  aVersion }
 		  ask: [
@@ -113,9 +113,17 @@ AvroSchemaRegistry >> documentAt: aSubjectName version: aVersion [
 					  query: '?deleted=true' ]
 ]
 
+{ #category : 'private' }
+AvroSchemaRegistry >> forgetDocumentAt: aSubjectName version: aVersion [
+
+	subjectRequests removeKey: {
+			aSubjectName.
+			aVersion }
+]
+
 { #category : 'removing' }
 AvroSchemaRegistry >> forgetSubjects [
-	"Ask again for what can change in the registry: the latest versions, and the numbers of the schemas that I registered. Schemas that I have by their number do not change."
+	"Ask again for what can change in the registry: the versions of the subjects, and the numbers of the schemas that I registered. Who deletes a subject for ever can give its versions to other schemas. Schemas that I have by their number do not change."
 
 	subjectRequests removeAll
 ]
@@ -149,22 +157,28 @@ AvroSchemaRegistry >> printOn: aStream [
 ]
 
 { #category : 'private' }
-AvroSchemaRegistry >> readReferencesIn: aDictionary with: aParser seen: names [
+AvroSchemaRegistry >> readReferencesIn: aDictionary with: aParser seen: references [
 	"The parser has to know a type before the schema that uses it. Two schemas can use the same one."
 
 	(self referencesIn: aDictionary) do: [ :each |
-			((names includes: each name) or: [ (aParser typeNamed: each name) isNotNil ]) ifFalse: [
+			((references anySatisfy: [ :other | other name = each name ]) or: [ (aParser typeNamed: each name) isNotNil ]) ifFalse: [
 					| document |
-					names add: each name.
+					references add: each.
 					document := self documentAt: each subject version: each version.
-					self readReferencesIn: document with: aParser seen: names.
-					aParser parseString: (connection valueAt: 'schema' in: document) ] ]
+					self readReferencesIn: document with: aParser seen: references.
+					aParser parseString: (connection stringAt: 'schema' in: document) ] ]
 ]
 
 { #category : 'private' }
 AvroSchemaRegistry >> referencesIn: aDictionary [
 
-	^ ((aDictionary at: 'references' ifAbsent: [ nil ]) ifNil: [ #(  ) ]) collect: [ :each | AvroSchemaReference fromJson: each ]
+	| references |
+	references := (aDictionary at: 'references' ifAbsent: [ nil ]) ifNil: [ ^ #(  ) ].
+	^ (connection listFrom: references) collect: [ :each |
+			  AvroSchemaReference
+				  name: (connection stringAt: 'name' in: each)
+				  subject: (connection stringAt: 'subject' in: each)
+				  version: (connection numberAt: 'version' in: each) ]
 ]
 
 { #category : 'testing' }
@@ -197,16 +211,22 @@ AvroSchemaRegistry >> schemaAt: anId [
 AvroSchemaRegistry >> schemaFrom: aDictionary [
 	"The registry has accepted the schema, so the parser need not refuse a name or a default. The type is only given when it is not Avro."
 
-	| text type parser |
-	text := connection valueAt: 'schema' in: aDictionary.
-	type := aDictionary at: 'schemaType' ifAbsent: [ 'AVRO' ].
+	| text type parser references |
+	text := connection stringAt: 'schema' in: aDictionary.
+	type := (aDictionary at: 'schemaType' ifAbsent: [ nil ]) ifNil: [ 'AVRO' ].
 	type = 'AVRO' ifFalse: [
 		^ AvroRegistryError signal: ('the schema in the registry is not one of Avro, its type is {1}' format: { type }) ].
 	parser := AvroSchemaParser new
 		          beLenient;
 		          yourself.
-	self readReferencesIn: aDictionary with: parser seen: Set new.
-	^ parser parseString: text
+	references := OrderedCollection new.
+	^ [
+		  self readReferencesIn: aDictionary with: parser seen: references.
+		  parser parseString: text ]
+		  on: Error
+		  do: [ :error |
+				  references do: [ :each | self forgetDocumentAt: each subject version: each version ].
+				  error pass ]
 ]
 
 { #category : 'initialization' }
@@ -232,7 +252,7 @@ AvroSchemaRegistry >> subjectRequests [
 AvroSchemaRegistry >> subjects [
 	"Answer the subjects that the registry has."
 
-	^ (connection get: #( 'subjects' )) collect: [ :each | self subject: each ]
+	^ (connection listFrom: (connection get: #( 'subjects' ))) collect: [ :each | self subject: each ]
 ]
 
 { #category : 'accessing - options' }

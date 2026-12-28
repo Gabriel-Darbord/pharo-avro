@@ -21,12 +21,6 @@ Class {
 }
 
 { #category : 'instance creation' }
-AvroSchemaReference class >> fromJson: aDictionary [
-
-	^ self name: (aDictionary at: 'name') subject: (aDictionary at: 'subject') version: (aDictionary at: 'version')
-]
-
-{ #category : 'instance creation' }
 AvroSchemaReference class >> name: aString subject: aSubjectName version: anInteger [
 
 	^ self new

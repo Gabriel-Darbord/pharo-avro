@@ -136,6 +136,18 @@ AvroRegistryConnectionTest >> testErrorOfTheRegistry [
 	self assert: (error messageText includesSubstring: 'GET /subjects')
 ]
 
+{ #category : 'tests - errors' }
+AvroRegistryConnectionTest >> testFakeRegistryDropsWhatIsNotHttp [
+	"The greeting of TLS can have the end of a line in its random bytes. An error in the process of the fake would fail the test that runs."
+
+	| transport |
+	transport := H2SocketTransport connectTo: '127.0.0.1' port: fake port within: 5.
+	[
+		transport send: #[ 22 3 1 200 13 10 200 201 13 10 13 10 ] count: 12 within: 5.
+		self assert: (AvroRegistryStream on: transport until: Time millisecondClockValue + 5000) atEnd ] ensure: [ transport closeSoon ].
+	self assertEmpty: fake requests
+]
+
 { #category : 'tests - options' }
 AvroRegistryConnectionTest >> testHeaderWithTheEndOfALine [
 

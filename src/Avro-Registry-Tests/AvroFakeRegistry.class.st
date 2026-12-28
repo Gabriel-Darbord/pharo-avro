@@ -50,26 +50,42 @@ AvroFakeRegistry >> add: aDictionary under: aSubjectName [
 	^ id
 ]
 
+{ #category : 'serving' }
+AvroFakeRegistry >> answerFor: aRequest [
+	"The handler of a test comes first."
+
+	| answer |
+	answer := handler ifNotNil: [ :block | block value: aRequest ].
+	^ answer ifNil: [ mutex critical: [ self answerTo: aRequest ] ]
+]
+
 { #category : 'answering' }
 AvroFakeRegistry >> answerTo: aRequest [
 
 	| path |
 	path := aRequest uri segments collect: [ :each | each asString ] as: Array.
 	path first = 'subjects' ifTrue: [ ^ self answerToSubjects: aRequest path: path allButFirst ].
-	path first = 'compatibility' ifTrue: [ ^ self answerToCompatibility: aRequest subject: path third ].
+	path first = 'compatibility' ifTrue: [ ^ self answerToCompatibility: aRequest path: path allButFirst ].
 	path first = 'schemas' ifTrue: [ ^ self answerToSchema: path third asInteger ].
 	path first = 'config' ifTrue: [ ^ self answerToConfig: aRequest path: path allButFirst ].
 	^ ZnResponse notFound: aRequest uri
 ]
 
 { #category : 'answering' }
-AvroFakeRegistry >> answerToCompatibility: aRequest subject: aString [
+AvroFakeRegistry >> answerToCompatibility: aRequest path: path [
+	"As Confluent's registry: the request that names a version looks only at that one, and the other one at those that the level names. I only know the latest version."
 
-	| old new reasons |
-	old := subjects at: aString ifAbsent: [ ^ self missingSubject: aString ].
-	old := AvroSchema fromString: ((schemas at: old last) at: 'schema').
+	| name level ids new reasons |
+	name := path second.
+	ids := subjects at: name ifAbsent: [ ^ self missingSubject: name ].
+	level := self levelOf: name.
+	(path size = 3 and: [ level endsWith: '_TRANSITIVE' ]) ifFalse: [ ids := ids last: 1 ].
 	new := AvroSchema fromString: ((self jsonOf: aRequest) at: 'schema').
-	reasons := (new incompatibilitiesWith: old) collect: [ :each | each printString ] as: Array.
+	reasons := ids
+		           flatCollect: [ :each |
+			           (new incompatibilitiesWith: (AvroSchema fromString: ((schemas at: each) at: 'schema'))) collect: [ :reason |
+				           reason printString ] ]
+		           as: Array.
 	^ self json: {
 			  ('is_compatible' -> reasons isEmpty).
 			  ('messages' -> reasons) } asDictionary
@@ -84,7 +100,7 @@ AvroFakeRegistry >> answerToConfig: aRequest path: path [
 			levels at: name put: ((self jsonOf: aRequest) at: 'compatibility').
 			^ self json: (self jsonOf: aRequest) ].
 	(name isEmpty or: [ subjects includesKey: name ]) ifFalse: [ ^ self missingSubject: name ].
-	^ self json: { ('compatibilityLevel' -> (levels at: name ifAbsent: [ levels at: '' ifAbsent: [ 'BACKWARD' ] ])) } asDictionary
+	^ self json: { ('compatibilityLevel' -> (self levelOf: name)) } asDictionary
 ]
 
 { #category : 'answering' }
@@ -164,6 +180,12 @@ AvroFakeRegistry >> jsonOf: aRequest [
 ]
 
 { #category : 'answering' }
+AvroFakeRegistry >> levelOf: aSubjectName [
+
+	^ levels at: aSubjectName ifAbsent: [ levels at: '' ifAbsent: [ 'BACKWARD' ] ]
+]
+
+{ #category : 'answering' }
 AvroFakeRegistry >> missingSubject: aString [
 
 	^ self error: 40401 status: 404 text: ('Subject ''{1}'' not found.' format: { aString })
@@ -190,6 +212,22 @@ AvroFakeRegistry >> register: aDictionary under: aString [
 ]
 
 { #category : 'accessing' }
+AvroFakeRegistry >> removeSubject: aString [
+	"Delete a subject for ever: its versions begin with 1 again, and the numbers of its schemas are not given again."
+
+	subjects removeKey: aString
+]
+
+{ #category : 'serving' }
+AvroFakeRegistry >> requestFrom: aStream [
+	"Answer nil for what is not HTTP, such as the greeting of TLS. Its random bytes give errors of many classes."
+
+	^ [ ZnRequest readFrom: aStream ]
+		  on: Error
+		  do: [ nil ]
+]
+
+{ #category : 'accessing' }
 AvroFakeRegistry >> requestLines [
 	"Answer the method and the path of each request, as they were on the network."
 
@@ -209,18 +247,13 @@ AvroFakeRegistry >> requests [
 AvroFakeRegistry >> serve: aSocket [
 	"The client can leave at any moment."
 
-	| stream request answer |
+	| stream |
 	stream := ZnNetworkingUtils socketStreamOn: aSocket.
 	[
 		[
-			request := ZnRequest readFrom: stream.
-			mutex critical: [ requests add: request ].
-			answer := handler ifNotNil: [ :block | block value: request ].
-			answer := answer ifNil: [ mutex critical: [ self answerTo: request ] ].
-			answer isArray
-				ifTrue: [ stream nextPutAll: answer first ]
-				ifFalse: [ answer writeOn: stream ].
-			stream flush ]
+			(self requestFrom: stream) ifNotNil: [ :request |
+					mutex critical: [ requests add: request ].
+					self write: (self answerFor: request) on: stream ] ]
 			on: NetworkError , SocketError
 			do: [ :error | "The test has seen it" ] ] ensure: [ stream close ]
 ]
@@ -276,4 +309,13 @@ AvroFakeRegistry >> version: aStringOrInteger of: ids subject: aString [
 		at: 'version' put: version;
 		at: 'id' put: (ids at: version).
 	^ self json: json
+]
+
+{ #category : 'serving' }
+AvroFakeRegistry >> write: anAnswer on: aStream [
+
+	anAnswer isArray
+		ifTrue: [ aStream nextPutAll: anAnswer first ]
+		ifFalse: [ anAnswer writeOn: aStream ].
+	aStream flush
 ]

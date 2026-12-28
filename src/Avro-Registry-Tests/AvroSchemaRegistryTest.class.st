@@ -50,6 +50,34 @@ AvroSchemaRegistryTest >> testCompatibilityWithAMissingReference [
 ]
 
 { #category : 'tests' }
+AvroSchemaRegistryTest >> testCompatibilityWithAllVersions [
+
+	| subject next |
+	subject := registry subject: 'record'.
+	subject register: (AvroSchema fromString: '{"type":"record","name":"R","fields":[{"name":"n","type":"string"}]}').
+	subject register: (AvroSchema fromString: '{"type":"record","name":"R","fields":[]}').
+	next := AvroSchema fromString: '{"type":"record","name":"R","fields":[{"name":"n","type":"int","default":0}]}'.
+	self assert: (subject isCompatible: next).
+	subject compatibilityLevel: 'BACKWARD_TRANSITIVE'.
+	self deny: (subject isCompatible: next)
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testCompatibilityWithoutTheRequestForAllVersions [
+	"Karapace."
+
+	| subject |
+	fake handler: [ :request |
+			(request uri segments last = 'versions' and: [ request uri segments first = 'compatibility' ]) ifTrue: [
+				ZnResponse notFound: request uri ] ].
+	subject := registry subject: 'number'.
+	self assert: (subject isCompatible: (AvroSchema fromString: '"int"')).
+	subject register: (AvroSchema fromString: '"int"').
+	self deny: (subject isCompatible: (AvroSchema fromString: '"string"')).
+	self assert: fake requestLines last equals: 'POST /compatibility/subjects/number/versions/latest?verbose=true'
+]
+
+{ #category : 'tests' }
 AvroSchemaRegistryTest >> testInvalidNameIsAccepted [
 	"Other programs are less strict, and the messages are there."
 
@@ -57,6 +85,23 @@ AvroSchemaRegistryTest >> testInvalidNameIsAccepted [
 		add: { ('schema' -> '{"type":"record","name":"a-b","fields":[{"name":"x","type":"int","default":"no"}]}') } asDictionary
 		under: 'strange'.
 	self assert: (registry schemaAt: 1) fullName equals: 'a-b'
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testManyProcessesAskForAVersionOnce [
+
+	| registered done versions |
+	fake tellsVersion: false.
+	registered := (registry subject: 'price') register: (AvroSchema fromString: '"int"').
+	fake handler: [ :request |
+			100 milliSeconds wait.
+			nil ].
+	done := Semaphore new.
+	versions := Array new: 8.
+	1 to: 8 do: [ :index | [ [ versions at: index put: registered version ] ensure: [ done signal ] ] fork ].
+	8 timesRepeat: [ done wait: 5 seconds ].
+	self assert: versions equals: (Array new: 8 withAll: 1).
+	self assert: (fake requestLines count: [ :each | each = 'POST /subjects/price' ]) equals: 1
 ]
 
 { #category : 'tests' }
@@ -77,6 +122,33 @@ AvroSchemaRegistryTest >> testReferenceNeedsAName [
 	| registered |
 	registered := (registry subject: 'text') register: (AvroSchema fromString: '"string"').
 	self assert: ((self error: AvroRegistryError from: [ registered asReference ]) messageText includesSubstring: 'text')
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testReferenceThatDiffers [
+	"The registry would keep its own type, and I would write the one of the schema."
+
+	| point error subject dated |
+	point := (registry subject: 'point') register: (AvroSchema fromString: (self point: 'x' and: 'y')).
+	subject := registry subject: 'place'.
+	error := self
+		         error: AvroRegistryError
+		         from: [ subject register: (self placeWith: (self point: 'y' and: 'x')) references: { point } ].
+	self assert: (error messageText includesSubstring: 'Point').
+	self assert: (error messageText includesSubstring: 'version 1').
+	self assert: (subject register: (self placeWith: (self point: 'x' and: 'y')) references: { point }) version equals: 1.
+	dated := (self point: 'x' and: 'y') copyReplaceAll: '"type":"int"' with: '"type":{"type":"int","logicalType":"date"}'.
+	self error: AvroRegistryError from: [ subject find: (self placeWith: dated) references: { point asReference } ]
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testReferenceWithOtherDocumentation [
+	"The bytes are the same."
+
+	| point documented |
+	point := (registry subject: 'point') register: (AvroSchema fromString: (self point: 'x' and: 'y')).
+	documented := (self point: 'x' and: 'y') copyReplaceAll: '"name":"Point"' with: '"name":"Point","doc":"On a map"'.
+	self assert: ((registry subject: 'place') register: (self placeWith: documented) references: { point }) version equals: 1
 ]
 
 { #category : 'tests' }
@@ -192,6 +264,24 @@ AvroSchemaRegistryTest >> testSchemaOfAnotherFormat [
 ]
 
 { #category : 'tests' }
+AvroSchemaRegistryTest >> testSubjectThatWasDeletedForEver [
+	"Its versions can have other schemas now."
+
+	| point place id |
+	point := registry subject: 'point'.
+	point register: (AvroSchema fromString: (self point: 'x' and: 'y')).
+	self assert: (point at: 1) schema fieldNames equals: #( 'x' 'y' ).
+	fake removeSubject: 'point'.
+	place := self newRegistry subject: 'place'.
+	id := (place
+		       register: (self placeWith: (self point: 'y' and: 'x'))
+		       references: { ((place registry subject: 'point') register: (AvroSchema fromString: (self point: 'y' and: 'x'))) }) id.
+	registry forgetSubjects.
+	self assert: (registry schemaAt: id) equals: (self placeWith: (self point: 'y' and: 'x')).
+	self assert: (point at: 1) schema fieldNames equals: #( 'y' 'x' )
+]
+
+{ #category : 'tests' }
 AvroSchemaRegistryTest >> testUnknownNumber [
 	"The registry can have it later, so I ask again."
 
@@ -201,6 +291,58 @@ AvroSchemaRegistryTest >> testUnknownNumber [
 	self assert: (error messageText includesSubstring: '7').
 	self error: AvroUnknownSchemaError from: [ registry schemaAt: 7 ].
 	self assert: fake requestLines size equals: 2
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testUselessReferenceIsNotKept [
+
+	| point id |
+	point := (registry subject: 'point') register: (AvroSchema fromString: (self point: 'x' and: 'y')).
+	id := ((registry subject: 'place') register: (self placeWith: (self point: 'x' and: 'y')) references: { point }) id.
+	registry := self newRegistry.
+	{
+		Dictionary new.
+		{ ('schema' -> 7) } asDictionary.
+		{ ('schema' -> '"no type"') } asDictionary.
+		{
+			('schema' -> '"int"').
+			('references' -> { 7 }) } asDictionary } do: [ :each |
+			fake handler: [ :request | request uri segments first = 'subjects' ifTrue: [ fake json: each ] ].
+			self should: [ registry schemaAt: id ] raise: AvroError ].
+	fake handler: nil.
+	self assert: (registry schemaAt: id) equals: (self placeWith: (self point: 'x' and: 'y'))
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testUselessVersionIsNotKept [
+
+	| subject |
+	subject := registry subject: 'price'.
+	subject register: (AvroSchema fromString: '"int"').
+	{
+		Dictionary new.
+		#(  ).
+		{
+			('id' -> nil).
+			('version' -> 1).
+			('schema' -> '"int"') } asDictionary.
+		{
+			('id' -> 1).
+			('version' -> 1).
+			('schema' -> '"in') } asDictionary } do: [ :each |
+			self answerOnce: each.
+			self should: [ subject at: 1 ] raise: AvroError ].
+	self assert: (subject at: 1) schema typeName equals: 'int'
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testVersionOfADeletedSchema [
+
+	| registered |
+	fake tellsVersion: false.
+	registered := (registry subject: 'price') register: (AvroSchema fromString: '"int"').
+	fake removeSubject: 'price'.
+	self assert: ((self error: AvroRegistryError from: [ registered version ]) messageText includesSubstring: 'price')
 ]
 
 { #category : 'tests' }

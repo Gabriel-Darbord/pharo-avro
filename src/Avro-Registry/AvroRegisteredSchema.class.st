@@ -112,5 +112,5 @@ AvroRegisteredSchema >> subject [
 AvroRegisteredSchema >> version [
 	"The version under my subject. Not every registry says it when it registers a schema, so I may have to ask."
 
-	^ version ifNil: [ version := (subject find: schema references: references) version ]
+	^ version ifNil: [ version := subject versionOf: schema references: references ]
 ]
