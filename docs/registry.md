@@ -135,6 +135,12 @@ schema by itself, also when a reference leads to further ones.
 The type in your schema must have the same fields in the same order as the one in the
 registry. If not, you get an `AvroRegistryError`, because others would read wrong values.
 
+The schema can also use a type that is inside the other one, such as an address in the
+customer. Confluent's registry then writes this inner type out again in the text that it
+keeps. This client reads such a text, but Confluent's client for Python refuses it. When
+Python programs read your messages, register the inner type under a subject of its own, and
+give it as a reference to both schemas.
+
 `encode:as:` does not know the references of a schema that nobody registered in this
 program: it would register the whole text. Register the schema with its references first,
 as above.

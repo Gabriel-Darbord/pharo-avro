@@ -9,6 +9,19 @@ Class {
 	#tag : 'Registry'
 }
 
+{ #category : 'helpers' }
+AvroSchemaRegistryTest >> customerSchema [
+
+	^ AvroSchema fromString:
+		  '{"type":"record","name":"Customer","namespace":"shop","fields":[{"name":"address","type":{"type":"record","name":"Address","fields":[{"name":"city","type":"string"}]}}]}'
+]
+
+{ #category : 'helpers' }
+AvroSchemaRegistryTest >> expandedOrderText [
+
+	^ '{"type":"record","name":"Order","namespace":"shop","fields":[{"name":"customer","type":"Customer"},{"name":"delivery","type":{"type":"record","name":"Address","fields":[{"name":"city","type":"string"}]}}]}'
+]
+
 { #category : 'tests' }
 AvroSchemaRegistryTest >> testCompatibility [
 
@@ -279,6 +292,43 @@ AvroSchemaRegistryTest >> testSubjectThatWasDeletedForEver [
 	registry forgetSubjects.
 	self assert: (registry schemaAt: id) equals: (self placeWith: (self point: 'y' and: 'x')).
 	self assert: (point at: 1) schema fieldNames equals: #( 'y' 'x' )
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testTypeInsideAReference [
+	"Confluent's registry keeps a text in which that type is defined again."
+
+	| schema |
+	fake add: { ('schema' -> self customerSchema jsonString) } asDictionary under: 'customer'.
+	fake
+		add: {
+				('schema' -> self expandedOrderText).
+				('references' -> { (AvroSchemaReference name: 'shop.Customer' subject: 'customer' version: 1) asJson }) } asDictionary
+		under: 'order'.
+	schema := registry schemaAt: 2.
+	self assert: (schema fieldNamed: 'delivery') type identicalTo: (schema typeNamed: 'shop.Address').
+	self assert: (registry subject: 'order') latest schema fieldNames equals: #( 'customer' 'delivery' )
+]
+
+{ #category : 'tests' }
+AvroSchemaRegistryTest >> testTypeInsideAReferenceAndInAnother [
+	"The text of the second reference defines the type of the first one again."
+
+	| schema |
+	fake add: { ('schema' -> '{"type":"fixed","name":"Id","size":2}') } asDictionary under: 'id'.
+	fake
+		add: { ('schema' -> '{"type":"record","name":"Item","fields":[{"name":"id","type":{"type":"fixed","name":"Id","size":2}}]}') }
+				asDictionary
+		under: 'item'.
+	fake
+		add: {
+				('schema' -> '["Id","Item"]').
+				('references' -> {
+					 (AvroSchemaReference name: 'Id' subject: 'id' version: 1) asJson.
+					 (AvroSchemaReference name: 'Item' subject: 'item' version: 1) asJson }) } asDictionary
+		under: 'both'.
+	schema := registry schemaAt: 3.
+	self assert: (schema branches last fieldNamed: 'id') type identicalTo: schema branches first
 ]
 
 { #category : 'tests' }

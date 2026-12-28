@@ -85,6 +85,49 @@ AvroSchemaErrorTest >> testDefaultsOfAllFieldsHaveOneLimit [
 		description: 'the error does not name the limit'
 ]
 
+{ #category : 'tests' }
+AvroSchemaErrorTest >> testDefinitionOfAnotherTextThatDiffers [
+
+	| text parser known |
+	text := '["null",{"type":"record","name":"A","fields":[{"name":"a","type":"int","default":1}]}]'.
+	parser := AvroSchemaParser new
+		          beLenient;
+		          acceptSameDefinitions;
+		          yourself.
+	parser parseString: text.
+	known := parser typeNamed: 'A'.
+	#( #( '"name":"a"' '"name":"b"' ) #( '"int"' '"long"' ) #( '"int"' '{"type":"int","logicalType":"date"}' )
+	   #( ':1' ':2' ) #( ',"default":1' '' ) #( ':1' ':1,"order":"ignore"' ) #( ':1' ':1,"unit":"m"' ) #( '"record"' '"error"' ) )
+		do: [ :each |
+				[
+					parser parseString: (text copyReplaceAll: each first with: each second).
+					self fail: each second , ' was accepted' ]
+					on: AvroSchemaError
+					do: [ :error |
+							self assert: error place equals: '/1/name'.
+							self assert: error reason equals: '"A" is defined already, and this definition differs' ] ].
+	self assert: (parser typeNamed: 'A') identicalTo: known.
+	self deny: known isError
+]
+
+{ #category : 'tests' }
+AvroSchemaErrorTest >> testDefinitionOfAnotherTextTwice [
+	"A parser refuses it, unless it was told to accept the same definition. In one text a type is still defined once."
+
+	| text parser |
+	text := '{"type":"fixed","name":"A","size":1}'.
+	parser := AvroSchemaParser new
+		          beLenient;
+		          yourself.
+	parser parseString: text.
+	self should: [ parser parseString: text ] raise: AvroSchemaError.
+	parser acceptSameDefinitions.
+	self assert: (parser parseString: text) identicalTo: (parser typeNamed: 'A').
+	self
+		should: [ parser parseString: '[{"type":"fixed","name":"B","size":1},{"type":"fixed","name":"B","size":1}]' ]
+		raise: AvroSchemaError
+]
+
 { #category : 'tests - lenient' }
 AvroSchemaErrorTest >> testLenientParserAcceptsWhatOldFilesHave [
 

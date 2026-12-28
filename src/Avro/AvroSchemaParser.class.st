@@ -11,6 +11,8 @@ parser parseString: '{""type"":""array"",""items"":""Suit""}'
 ```
 
 A file that another program wrote may have a schema with invalid names or defaults. The data can be read all the same, so beLenient makes me accept them.
+
+A schema registry may write a type out again in a schema that uses it from another text. Send me acceptSameDefinitions for such texts.
 "
 Class {
 	#name : 'AvroSchemaParser',
@@ -21,12 +23,21 @@ Class {
 		'path',
 		'pendingFields',
 		'isLenient',
-		'ignoresLogicalTypes'
+		'ignoresLogicalTypes',
+		'earlierNames',
+		'acceptsSameDefinitions'
 	],
 	#category : 'Avro-Schemas',
 	#package : 'Avro',
 	#tag : 'Schemas'
 }
+
+{ #category : 'configuring' }
+AvroSchemaParser >> acceptSameDefinitions [
+	"Accept a text that defines a type of an earlier text again, when both definitions are the same. The schema then has the earlier type."
+
+	acceptsSameDefinitions := true
+]
 
 { #category : 'parsing - names' }
 AvroSchemaParser >> aliasesOf: aDictionary [
@@ -82,6 +93,12 @@ AvroSchemaParser >> beLenient [
 	"Accept invalid names and defaults. A wrong default is then an error only when a reader needs it."
 
 	isLenient := true
+]
+
+{ #category : 'testing' }
+AvroSchemaParser >> canDefineAgain: aFullName [
+
+	^ acceptsSameDefinitions and: [ earlierNames includesKey: aFullName ]
 ]
 
 { #category : 'checking' }
@@ -158,7 +175,7 @@ AvroSchemaParser >> checkSymbols: anArray [
 
 { #category : 'parsing - names' }
 AvroSchemaParser >> define: aSchema from: aDictionary in: aNamespace [
-	"Give the schema its name, and make it known before its fields are read: they may use it."
+	"Give the schema its name, and make it known before its fields are read: they may use it. When a text before had the type, its name keeps meaning that one."
 
 	| name namespace dot |
 	name := self requireString: 'name' in: aDictionary.
@@ -171,11 +188,12 @@ AvroSchemaParser >> define: aSchema from: aDictionary in: aNamespace [
 			aSchema name: (name allButFirst: dot) namespace: namespace.
 			(isLenient not and: [ (AvroSchema primitiveNamed: aSchema fullName) isNotNil ]) ifTrue: [
 				self fail: ('"{1}" is the name of a primitive type' format: { name }) ].
-			(names includesKey: aSchema fullName) ifTrue: [ self fail: ('"{1}" is defined already' format: { aSchema fullName }) ] ].
-	names at: aSchema fullName put: aSchema.
+			((names includesKey: aSchema fullName) and: [ (self canDefineAgain: aSchema fullName) not ]) ifTrue: [
+				self fail: ('"{1}" is defined already' format: { aSchema fullName }) ] ].
 	aSchema doc: (self docOf: aDictionary).
 	aSchema aliases: ((self aliasesOf: aDictionary) collect: [ :each | self fullAlias: each in: namespace ]).
-	aSchema aliases do: [ :each | self register: each for: aSchema ].
+	(names at: aSchema fullName ifAbsentPut: [ aSchema ]) == aSchema ifTrue: [
+		aSchema aliases do: [ :each | self register: each for: aSchema ] ].
 	^ aSchema
 ]
 
@@ -249,7 +267,8 @@ AvroSchemaParser >> finish: aSchema from: aDictionary without: keys [
 { #category : 'finishing' }
 AvroSchemaParser >> finishNamed: aSchema from: aDictionary without: keys [
 
-	^ self finish: aSchema from: aDictionary without: #( 'type' 'name' 'namespace' 'doc' 'aliases' ) , keys
+	self finish: aSchema from: aDictionary without: #( 'type' 'name' 'namespace' 'doc' 'aliases' ) , keys.
+	^ self knownTypeFor: aSchema
 ]
 
 { #category : 'parsing - types' }
@@ -286,7 +305,8 @@ AvroSchemaParser >> initialize [
 	names := Dictionary new.
 	aliases := Dictionary new.
 	isLenient := false.
-	ignoresLogicalTypes := false
+	ignoresLogicalTypes := false.
+	acceptsSameDefinitions := false
 ]
 
 { #category : 'parsing - names' }
@@ -297,6 +317,17 @@ AvroSchemaParser >> isValidName: aString [
 			  (aString first between: $0 and: $9) not and: [
 					  aString allSatisfy: [ :char |
 						  (char between: $a and: $z) or: [ (char between: $A and: $Z) or: [ (char between: $0 and: $9) or: [ char = $_ ] ] ] ] ] ]
+]
+
+{ #category : 'finishing' }
+AvroSchemaParser >> knownTypeFor: aSchema [
+	"Answer the schema itself, or the type of an earlier text that it defines again. The types in it are the known ones already, so only their names are compared."
+
+	| known |
+	known := names at: aSchema fullName.
+	(known == aSchema or: [ (AvroDefinitionPrinter new definitionOf: known) = (AvroDefinitionPrinter new definitionOf: aSchema) ])
+		ifTrue: [ ^ known ].
+	^ self at: 'name' do: [ self fail: ('"{1}" is defined already, and this definition differs' format: { aSchema fullName }) ]
 ]
 
 { #category : 'parsing - types' }
@@ -328,18 +359,18 @@ AvroSchemaParser >> namespaceOf: aDictionary in: aNamespace [
 AvroSchemaParser >> parse: aJsonValue [
 	"Answer the schema for JSON values. The types that it defines are known to the next schema, unless there was an error."
 
-	| knownNames knownAliases schema |
-	knownNames := names copy.
+	| knownAliases schema |
+	earlierNames := names copy.
 	knownAliases := aliases copy.
 	path := OrderedCollection new.
 	pendingFields := OrderedCollection new.
 	schema := [ self schemaFrom: aJsonValue in: '' ] ifCurtailed: [
-			          names := knownNames.
+			          names := earlierNames.
 			          aliases := knownAliases ].
 	[
 		self checkAliases.
 		self checkDefaults ] ifCurtailed: [
-			names := knownNames.
+			names := earlierNames.
 			aliases := knownAliases ].
 	^ schema
 ]
@@ -355,6 +386,7 @@ AvroSchemaParser >> recordFrom: aDictionary in: aNamespace [
 
 	| schema fields |
 	schema := self define: AvroRecordSchema new from: aDictionary in: aNamespace.
+	schema isError: (aDictionary at: 'type') = 'error'.
 	fields := self requireArray: 'fields' in: aDictionary.
 	self at: 'fields' do: [
 			schema fields:
@@ -437,11 +469,7 @@ AvroSchemaParser >> typeFrom: aDictionary in: aNamespace [
 						  do: [ self fail: 'the type of an object is a string; an array or an object can only stand where the whole schema stands' ] ].
 			^ self at: 'type' do: [ self schemaFrom: type in: aNamespace ] ].
 	(AvroSchema primitiveNamed: type) ifNotNil: [ :class | ^ self finish: class new from: aDictionary without: #( 'type' ) ].
-	type = 'record' ifTrue: [ ^ self recordFrom: aDictionary in: aNamespace ].
-	type = 'error' ifTrue: [
-			^ (self recordFrom: aDictionary in: aNamespace)
-				  isError: true;
-				  yourself ].
+	(type = 'record' or: [ type = 'error' ]) ifTrue: [ ^ self recordFrom: aDictionary in: aNamespace ].
 	type = 'enum' ifTrue: [ ^ self enumFrom: aDictionary in: aNamespace ].
 	type = 'fixed' ifTrue: [ ^ self fixedFrom: aDictionary in: aNamespace ].
 	type = 'array' ifTrue: [ ^ self arrayFrom: aDictionary in: aNamespace ].

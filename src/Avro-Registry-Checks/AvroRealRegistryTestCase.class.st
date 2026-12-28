@@ -301,6 +301,33 @@ AvroRealRegistryTestCase >> testSameSchemaAsPython [
 ]
 
 { #category : 'tests' }
+AvroRealRegistryTestCase >> testTypeInsideAReference [
+	"The reference names only the customer, and the schema also uses the address in it. Confluent's registry then writes the address out again."
+
+	| parser invoice known bill address message |
+	parser := AvroSchemaParser new.
+	parser parseString: (self textOf: 'customer').
+	invoice := parser parseString:
+		           '{"type":"record","name":"shop.Invoice","fields":[{"name":"customer","type":"Customer"},{"name":"delivery","type":"Address"}]}'.
+	known := (self subjectOf: 'customer') register: (self schemaNamed: 'customer').
+	bill := (self subjectOf: 'value') register: invoice references: { known }.
+	address := {
+		           ('street' -> 'Main Street').
+		           ('city' -> 'Oslo') } asDictionary.
+	message := bill encode: {
+			           ('customer' -> (self person: 'Bo' street: 'Quay 1' city: nil)).
+			           ('delivery' -> address) } asDictionary.
+	{
+		registry.
+		self realRegistry newRegistry } do: [ :each |
+			| subject |
+			self assert: (self plain: ((each decode: message) at: 'delivery')) equals: address.
+			subject := each subject: bill subject name.
+			self assert: subject latest schema equals: invoice.
+			self assert: (subject at: 1) schema equals: invoice ]
+]
+
+{ #category : 'tests' }
 AvroRealRegistryTestCase >> testUnknown [
 
 	self should: [ registry schemaAt: 1000000 ] raise: AvroUnknownSchemaError.

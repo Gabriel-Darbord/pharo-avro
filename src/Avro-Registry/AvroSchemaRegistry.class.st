@@ -209,7 +209,7 @@ AvroSchemaRegistry >> schemaAt: anId [
 
 { #category : 'private' }
 AvroSchemaRegistry >> schemaFrom: aDictionary [
-	"The registry has accepted the schema, so the parser need not refuse a name or a default. The type is only given when it is not Avro."
+	"The registry has accepted the schema, so the parser need not refuse a name or a default. A text can define a type of a reference again: Confluent's registry writes it so when the type is inside the one that the reference names. The type is only given when it is not Avro."
 
 	| text type parser references |
 	text := connection stringAt: 'schema' in: aDictionary.
@@ -218,6 +218,7 @@ AvroSchemaRegistry >> schemaFrom: aDictionary [
 		^ AvroRegistryError signal: ('the schema in the registry is not one of Avro, its type is {1}' format: { type }) ].
 	parser := AvroSchemaParser new
 		          beLenient;
+		          acceptSameDefinitions;
 		          yourself.
 	references := OrderedCollection new.
 	^ [
