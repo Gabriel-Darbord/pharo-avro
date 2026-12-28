@@ -1,0 +1,13 @@
+{
+  "type": "record", "name": "Customer", "namespace": "shop",
+  "fields": [
+    {"name": "name", "type": "string"},
+    {"name": "address", "type": {
+      "type": "record", "name": "Address",
+      "fields": [
+        {"name": "street", "type": "string"},
+        {"name": "city", "type": ["null", "string"], "default": null}
+      ]
+    }}
+  ]
+}

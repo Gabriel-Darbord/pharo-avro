@@ -1,0 +1,20 @@
+{
+  "type": "record", "name": "Order", "namespace": "shop",
+  "fields": [
+    {"name": "id", "type": {"type": "string", "logicalType": "uuid"}},
+    {"name": "customer", "type": "Customer"},
+    {"name": "placed", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+    {"name": "delivery", "type": ["null", {"type": "int", "logicalType": "date"}]},
+    {"name": "lines", "type": {"type": "array", "items": {
+      "type": "record", "name": "Line",
+      "fields": [
+        {"name": "item", "type": "string"},
+        {"name": "count", "type": "long"},
+        {"name": "price", "type": "Money"}
+      ]
+    }}},
+    {"name": "labels", "type": {"type": "map", "values": "string"}},
+    {"name": "discount", "type": ["null", "double", "Money", "string"]},
+    {"name": "channel", "type": "string", "default": "web"}
+  ]
+}
